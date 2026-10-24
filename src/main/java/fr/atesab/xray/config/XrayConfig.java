@@ -21,6 +21,10 @@ public class XrayConfig implements Cloneable {
     public static final int MAX_TRACER_RANGE = 256;
     public static final float MAX_TRACER_SIZE = 10;
     public static final float MIN_TRACER_SIZE = 0.1f;
+    /**
+     * version of the key codes, 0 = GLFW key codes (before Minecraft 26.1), 1 = SDL scancodes
+     */
+    public static final int KEY_VERSION = 1;
 
     /**
      * load a config file and save it
@@ -45,6 +49,14 @@ public class XrayConfig implements Cloneable {
 
         cfg.saveFile = saveFile;
 
+        if (cfg.keyVersion < KEY_VERSION) {
+            // old config, convert the GLFW key codes to the SDL scancodes
+            for (AbstractModeConfig mode : cfg.getModes()) {
+                mode.migrateGlfwKey();
+            }
+            cfg.keyVersion = KEY_VERSION;
+        }
+
         cfg.locationConfig.load();
 
         // save the config
@@ -67,6 +79,8 @@ public class XrayConfig implements Cloneable {
     private boolean damageIndicatorDisabled;
     @Expose
     private LocationConfig locationConfig = new LocationConfig();
+    @Expose
+    private int keyVersion;
     private File saveFile;
 
     public XrayConfig() {
@@ -84,6 +98,7 @@ public class XrayConfig implements Cloneable {
         this.saveFile = other.saveFile;
         this.espLineWidth = other.espLineWidth;
         this.skin = other.skin;
+        this.keyVersion = other.keyVersion;
     }
 
     public Iterable<AbstractModeConfig> getModes() {
@@ -173,6 +188,7 @@ public class XrayConfig implements Cloneable {
      * reset the config
      */
     public void reset() {
+        keyVersion = KEY_VERSION;
         blockConfigs.clear();
         blockConfigs.add(BlockConfig.Template.XRAY.create(-11607223));
         blockConfigs.add(BlockConfig.Template.CAVE.create(-1779896));

@@ -93,5 +93,6 @@
 
   "x13.mod.on": "On",
   "x13.mod.off": "Off",
-  "key.categories.xray": "透視"
+  "key.categories.xray": "透視",
+  "key.category.atianxray.xray": "透視"
 }

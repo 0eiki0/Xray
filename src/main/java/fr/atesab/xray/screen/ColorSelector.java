@@ -1,35 +1,33 @@
 package fr.atesab.xray.screen;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.platform.NativeImage;
 import fr.atesab.xray.XrayMain;
 import fr.atesab.xray.utils.GuiUtils;
 import fr.atesab.xray.utils.GuiUtils.HSLResult;
 import fr.atesab.xray.widget.XrayButton;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.resource.language.I18n;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.client.texture.TextureManager;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
-import net.minecraft.item.DyeItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.text.Text;
-import net.minecraft.util.DyeColor;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Util;
-
 import java.util.OptionalInt;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.util.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 
 public class ColorSelector extends XrayScreen {
 
@@ -47,20 +45,18 @@ public class ColorSelector extends XrayScreen {
     private static final int PICKER_S_SIZE_X = 20;
     private static final int PICKER_HL_SIZE_X = 200;
     private static boolean pickerInit = false;
-    private static final Identifier PICKER_S_RESOURCE = Identifier.of(XrayMain.MOD_ID, "picker_hl");
-    private static final Identifier PICKER_HL_RESOURCE = Identifier.of(XrayMain.MOD_ID, "picker_s");
-    private static final NativeImageBackedTexture PICKER_IMAGE_S = new NativeImageBackedTexture(
-            new NativeImage(NativeImage.Format.RGBA, PICKER_S_SIZE_X, PICKER_SIZE_Y, false));
-    private static final NativeImageBackedTexture PICKER_IMAGE_HL = new NativeImageBackedTexture(
-            new NativeImage(NativeImage.Format.RGBA, PICKER_HL_SIZE_X, PICKER_SIZE_Y, false));
-    private static final ItemStack RANDOM_PICKER = Util.make(new ItemStack(Items.POTION), ItemStack::getComponentChanges);
+    private static final Identifier PICKER_S_RESOURCE = Identifier.fromNamespaceAndPath(XrayMain.MOD_ID, "picker_hl");
+    private static final Identifier PICKER_HL_RESOURCE = Identifier.fromNamespaceAndPath(XrayMain.MOD_ID, "picker_s");
+    private static DynamicTexture PICKER_IMAGE_S;
+    private static DynamicTexture PICKER_IMAGE_HL;
+    private static final ItemStack RANDOM_PICKER = Util.make(new ItemStack(Items.POTION), ItemStack::getComponentsPatch);
     private static final int RANDOM_PICKER_FREQUENCY = 3600;
 
     private static ItemStack updatePicker() {
-        NbtCompound tag = new NbtCompound();
+        CompoundTag tag = new CompoundTag();
         tag.putInt("CustomPotionColor", GuiUtils.getTimeColor(RANDOM_PICKER_FREQUENCY, 100, 50));
-        NbtComponent component = NbtComponent.of(tag);
-        RANDOM_PICKER.set(DataComponentTypes.CUSTOM_DATA, component);
+        CustomData component = CustomData.of(tag);
+        RANDOM_PICKER.set(DataComponents.CUSTOM_DATA, component);
         return RANDOM_PICKER;
     }
 
@@ -84,13 +80,13 @@ public class ColorSelector extends XrayScreen {
             pickerHue = hue;
             pickerLightness = lightness;
 
-            NativeImage pixels = PICKER_IMAGE_S.getImage();
+            NativeImage pixels = PICKER_IMAGE_S.getPixels();
             assert pixels != null;
 
             for (int y = 0; y < pixels.getHeight(); y++) { // saturation
                 int color = GuiUtils.fromHSL(hue, y * 100 / pixels.getHeight(), lightness);
                 for (int x = 0; x < pixels.getWidth(); x++)
-                    pixels.setColorArgb(x, y, GuiUtils.blueToRed(color));
+                    pixels.setPixel(x, y, color);
             }
 
             PICKER_IMAGE_S.upload();
@@ -100,13 +96,13 @@ public class ColorSelector extends XrayScreen {
         if (saturation != pickerSaturation) {
             pickerSaturation = saturation;
 
-            NativeImage pixels = PICKER_IMAGE_HL.getImage();
+            NativeImage pixels = PICKER_IMAGE_HL.getPixels();
             assert pixels != null;
 
             for (int x = 0; x < pixels.getWidth(); x++) // hue
                 for (int y = 0; y < pixels.getHeight(); y++) // lightness
-                    pixels.setColorArgb(x, y, GuiUtils.blueToRed(
-                            GuiUtils.fromHSL(x * 360 / pixels.getWidth(), saturation, y * 100 / pixels.getHeight())));
+                    pixels.setPixel(x, y,
+                            GuiUtils.fromHSL(x * 360 / pixels.getWidth(), saturation, y * 100 / pixels.getHeight()));
 
             PICKER_IMAGE_HL.upload();
         }
@@ -115,10 +111,14 @@ public class ColorSelector extends XrayScreen {
 
     private static void registerPickerImage() {
         pickerInit = true;
-        TextureManager tm = MinecraftClient.getInstance().getTextureManager();
+        PICKER_IMAGE_S = new DynamicTexture(() -> "xray_picker_s",
+                new NativeImage(NativeImage.Format.RGBA, PICKER_S_SIZE_X, PICKER_SIZE_Y, false));
+        PICKER_IMAGE_HL = new DynamicTexture(() -> "xray_picker_hl",
+                new NativeImage(NativeImage.Format.RGBA, PICKER_HL_SIZE_X, PICKER_SIZE_Y, false));
+        TextureManager tm = Minecraft.getInstance().getTextureManager();
         setPickerState(0, 0, 100);
-        tm.registerTexture(PICKER_S_RESOURCE, PICKER_IMAGE_S);
-        tm.registerTexture(PICKER_HL_RESOURCE, PICKER_IMAGE_HL);
+        tm.register(PICKER_S_RESOURCE, PICKER_IMAGE_S);
+        tm.register(PICKER_HL_RESOURCE, PICKER_IMAGE_HL);
     }
 
     private int oldAlphaLayer;
@@ -126,8 +126,8 @@ public class ColorSelector extends XrayScreen {
     private int color;
     private DragState drag = DragState.NONE;
     private boolean advanced = false;
-    private ButtonWidget advButton;
-    private TextFieldWidget tfr, tfg, tfb, tfh, tfs, tfl, intColor, hexColor;
+    private Button advButton;
+    private EditBox tfr, tfg, tfb, tfh, tfs, tfl, intColor, hexColor;
     private final int defaultColor;
     private int localHue;
     private int localSaturation;
@@ -149,7 +149,7 @@ public class ColorSelector extends XrayScreen {
 
     public ColorSelector(Screen parent, Consumer<OptionalInt> setter, OptionalInt color, int defaultColor,
                          boolean transparentAsDefault) {
-        super(Text.translatable("x13.mod.color.title"), parent);
+        super(Component.translatable("x13.mod.color.title"), parent);
         int rgba = color.orElse(defaultColor);
         this.color = rgba & 0xFFFFFF; // remove alpha
         this.oldAlphaLayer = rgba & 0xFF000000;
@@ -171,18 +171,15 @@ public class ColorSelector extends XrayScreen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float partialTicks) {
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float partialTicks) {
         // allow multiple color modifiers
         setPickerState(localHue, localSaturation, localLightness);
 
-        renderInGameBackground(context);
+        extractTransparentBackground(context);
 
         if (!advanced) {
             // S PICKER
-            RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX);
-            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            RenderSystem.setShaderTexture(0, getPickerSResource());
-            GuiUtils.drawScaledCustomSizeModalRect(width / 2 + 180, height / 2 - 76 - getShiftY(), 0, 0, PICKER_S_SIZE_X,
+            GuiUtils.drawScaledCustomSizeModalRect(context, getPickerSResource(), width / 2 + 180, height / 2 - 76 - getShiftY(), 0, 0, PICKER_S_SIZE_X,
                     PICKER_SIZE_Y, 20, 76 * 2, PICKER_S_SIZE_X, PICKER_SIZE_Y);
 
             // - S Index
@@ -193,10 +190,7 @@ public class ColorSelector extends XrayScreen {
                     height / 2 - 76 + saturationDelta + 1 - getShiftY(), 0xff999999);
 
             // HL Picker
-            RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX);
-            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            RenderSystem.setShaderTexture(0, getPickerHlResource());
-            GuiUtils.drawScaledCustomSizeModalRect(width / 2 - 158, height / 2 - 76 - getShiftY(), 0, 0, PICKER_HL_SIZE_X,
+            GuiUtils.drawScaledCustomSizeModalRect(context, getPickerHlResource(), width / 2 - 158, height / 2 - 76 - getShiftY(), 0, 0, PICKER_HL_SIZE_X,
                     PICKER_SIZE_Y, 158 + 176, 76 * 2, PICKER_HL_SIZE_X, PICKER_SIZE_Y);
 
             // - HL Index
@@ -214,37 +208,37 @@ public class ColorSelector extends XrayScreen {
         } else {
             GuiUtils.drawRect(context, width / 2 - 158, height / 2 - 76 - getShiftY(), width / 2 + 200, height / 2 + 76 - getShiftY(),
                     0x88000000);
-            GuiUtils.drawRightString(context, textRenderer, I18n.translate("x13.mod.color.red") + ": ", tfr,
+            GuiUtils.drawRightString(context, font, I18n.get("x13.mod.color.red") + ": ", tfr,
                     0xffffffff);
-            GuiUtils.drawRightString(context, textRenderer, I18n.translate("x13.mod.color.green") + ": ", tfg,
+            GuiUtils.drawRightString(context, font, I18n.get("x13.mod.color.green") + ": ", tfg,
                     0xffffffff);
-            GuiUtils.drawRightString(context, textRenderer, I18n.translate("x13.mod.color.blue") + ": ", tfb,
+            GuiUtils.drawRightString(context, font, I18n.get("x13.mod.color.blue") + ": ", tfb,
                     0xffffffff);
 
-            GuiUtils.drawRightString(context, textRenderer, I18n.translate("x13.mod.color.hue") + ": ", tfh,
+            GuiUtils.drawRightString(context, font, I18n.get("x13.mod.color.hue") + ": ", tfh,
                     0xffffffff);
-            GuiUtils.drawRightString(context, textRenderer, I18n.translate("x13.mod.color.lightness") + ": ",
+            GuiUtils.drawRightString(context, font, I18n.get("x13.mod.color.lightness") + ": ",
                     tfl,
                     0xffffffff);
-            GuiUtils.drawRightString(context, textRenderer, I18n.translate("x13.mod.color.saturation") + ": ",
+            GuiUtils.drawRightString(context, font, I18n.get("x13.mod.color.saturation") + ": ",
                     tfs,
                     0xffffffff);
 
-            GuiUtils.drawString(context, textRenderer, I18n.translate("x13.mod.color.intColor") + ":",
+            GuiUtils.drawString(context, font, I18n.get("x13.mod.color.intColor") + ":",
                     intColor.getX(),
                     intColor.getY() - 4 - 10, 0xffffffff, 10);
-            GuiUtils.drawString(context, textRenderer, I18n.translate("x13.mod.color.hexColor") + ":",
+            GuiUtils.drawString(context, font, I18n.get("x13.mod.color.hexColor") + ":",
                     hexColor.getX(),
                     hexColor.getY() - 4 - 10, 0xffffffff, 10);
 
-            tfr.render(context, mouseX, mouseY, partialTicks);
-            tfg.render(context, mouseX, mouseY, partialTicks);
-            tfb.render(context, mouseX, mouseY, partialTicks);
-            tfh.render(context, mouseX, mouseY, partialTicks);
-            tfl.render(context, mouseX, mouseY, partialTicks);
-            tfs.render(context, mouseX, mouseY, partialTicks);
-            intColor.render(context, mouseX, mouseY, partialTicks);
-            hexColor.render(context, mouseX, mouseY, partialTicks);
+            tfr.extractRenderState(context, mouseX, mouseY, partialTicks);
+            tfg.extractRenderState(context, mouseX, mouseY, partialTicks);
+            tfb.extractRenderState(context, mouseX, mouseY, partialTicks);
+            tfh.extractRenderState(context, mouseX, mouseY, partialTicks);
+            tfl.extractRenderState(context, mouseX, mouseY, partialTicks);
+            tfs.extractRenderState(context, mouseX, mouseY, partialTicks);
+            intColor.extractRenderState(context, mouseX, mouseY, partialTicks);
+            hexColor.extractRenderState(context, mouseX, mouseY, partialTicks);
         }
         if ((color & 0xFF000000) == 0)
             GuiUtils.drawRect(context, width / 2 - 158, height / 2 - 100 - getShiftY(), width / 2 + 176, height / 2 - 80 - getShiftY(),
@@ -258,11 +252,11 @@ public class ColorSelector extends XrayScreen {
             int y = height / 2 - 76 + (i / 2) * 19 - getShiftY();
             GuiUtils.drawRect(context, x, y, x + 19, y + 19, 0xff000000 | color.getFireworkColor());
             if (GuiUtils.isHover(x, y, 19, 19, mouseX, mouseY)) {
-                show = () -> GuiUtils.drawTextBox(context, textRenderer, mouseX, mouseY, width, height,
+                show = () -> GuiUtils.drawTextBox(context, font, mouseX, mouseY, width, height,
                         0,
-                        I18n.translate("item.minecraft.firework_star." + color.getName()));
+                        I18n.get("item.minecraft.firework_star." + color.getName()));
             }
-            GuiUtils.drawItemStack(context, new ItemStack(DyeItem.byColor(color)), x + (19 - 16) / 2,
+            GuiUtils.drawItemStack(context, new ItemStack(Items.DYE.pick(color)), x + (19 - 16) / 2,
                     y + (19 - 16) / 2);
         }
 
@@ -272,14 +266,14 @@ public class ColorSelector extends XrayScreen {
         GuiUtils.drawItemStack(context, updatePicker(), width / 2 - 200 + 38 / 2 - 16 / 2,
                 height / 2 - 100 + 20 / 2 - 16 / 2 - getShiftY());
         if (GuiUtils.isHover(width / 2 - 200, height / 2 - 100 - getShiftY(), 38, 20, mouseX, mouseY)) {
-            show = () -> GuiUtils.drawTextBox(context, textRenderer, mouseX, mouseY, width, height, 0,
-                    I18n.translate("x13.mod.color.random"));
+            show = () -> GuiUtils.drawTextBox(context, font, mouseX, mouseY, width, height, 0,
+                    I18n.get("x13.mod.color.random"));
         }
 
         // delete
         GuiUtils.drawHoverableRect(context, width / 2 + 180, height / 2 - 100 - getShiftY(), width / 2 + 200, height / 2 - 80 - getShiftY(),
                 0xFFDD4444, 0xFFFF4444, mouseX, mouseY);
-        GuiUtils.drawCenterString(context, textRenderer, "x", width / 2 + 190, height / 2 - 100 - getShiftY(), 0xFFFFFFFF, 20);
+        GuiUtils.drawCenterString(context, font, "x", width / 2 + 190, height / 2 - 100 - getShiftY(), 0xFFFFFFFF, 20);
 
         // history
         for (int i = 0; i < buffer.length; i++) {
@@ -289,7 +283,7 @@ public class ColorSelector extends XrayScreen {
             GuiUtils.drawRect(context, bx + 1, by + 1, bx + 18, by + 18, buffer[i] | 0xFF_00_00_00);
         }
 
-        super.render(context, mouseX, mouseY, partialTicks);
+        super.extractRenderState(context, mouseX, mouseY, partialTicks);
         show.run();
     }
 
@@ -311,35 +305,35 @@ public class ColorSelector extends XrayScreen {
 
     @Override
     public void init() {
-        addDrawableChild(XrayButton.builder(Text.translatable("gui.done"), b -> {
+        addRenderableWidget(XrayButton.builder(Component.translatable("gui.done"), b -> {
                     complete();
-                    client.setScreen(parent);
-                }).dimensions(width / 2 - 200, height / 2 + 80 - getShiftY(), 130, 20).build());
+                    minecraft.gui.setScreen(parent);
+                }).bounds(width / 2 - 200, height / 2 + 80 - getShiftY(), 130, 20).build());
 
-        advButton = addDrawableChild(XrayButton.builder(Text.translatable("x13.mod.color.advanced"), b -> {
+        advButton = addRenderableWidget(XrayButton.builder(Component.translatable("x13.mod.color.advanced"), b -> {
             advanced ^= true;
-            advButton.setMessage(Text.translatable(
+            advButton.setMessage(Component.translatable(
                     advanced ? "x13.mod.color.picker" : "x13.mod.color.advanced"));
-        }).dimensions(width / 2 - 66, height / 2 + 80 - getShiftY(), 132, 20).build());
+        }).bounds(width / 2 - 66, height / 2 + 80 - getShiftY(), 132, 20).build());
 
-        addDrawableChild(XrayButton.builder(Text.translatable("gui.cancel"), b -> client.setScreen(parent))
-                .dimensions(width / 2 + 70, height / 2 + 80 - getShiftY(), 130, 20).build());
+        addRenderableWidget(XrayButton.builder(Component.translatable("gui.cancel"), b -> minecraft.gui.setScreen(parent))
+                .bounds(width / 2 + 70, height / 2 + 80 - getShiftY(), 130, 20).build());
 
         int advWidth = 158 + 200;
         int midAdv = width / 2 + (-158 + 200) / 2;
-        tfr = new TextFieldWidget(textRenderer, midAdv - 56, height / 2 - 54 - getShiftY(), 56, 18, Text.literal(""));
-        tfg = new TextFieldWidget(textRenderer, midAdv - 56, height / 2 - 26 - getShiftY(), 56, 18, Text.literal(""));
-        tfb = new TextFieldWidget(textRenderer, midAdv - 56, height / 2 + 2 - getShiftY(), 56, 18, Text.literal(""));
+        tfr = new EditBox(font, midAdv - 56, height / 2 - 54 - getShiftY(), 56, 18, Component.literal(""));
+        tfg = new EditBox(font, midAdv - 56, height / 2 - 26 - getShiftY(), 56, 18, Component.literal(""));
+        tfb = new EditBox(font, midAdv - 56, height / 2 + 2 - getShiftY(), 56, 18, Component.literal(""));
 
         int rightAdv = width / 2 + 200;
-        tfh = new TextFieldWidget(textRenderer, rightAdv - 56, height / 2 - 54 - getShiftY(), 56, 18, Text.literal(""));
-        tfl = new TextFieldWidget(textRenderer, rightAdv - 56, height / 2 - 26 - getShiftY(), 56, 18, Text.literal(""));
-        tfs = new TextFieldWidget(textRenderer, rightAdv - 56, height / 2 + 2 - getShiftY(), 56, 18, Text.literal(""));
+        tfh = new EditBox(font, rightAdv - 56, height / 2 - 54 - getShiftY(), 56, 18, Component.literal(""));
+        tfl = new EditBox(font, rightAdv - 56, height / 2 - 26 - getShiftY(), 56, 18, Component.literal(""));
+        tfs = new EditBox(font, rightAdv - 56, height / 2 + 2 - getShiftY(), 56, 18, Component.literal(""));
 
         int intHexWidth = (advWidth - 4 - 4) / 2;
-        intColor = new TextFieldWidget(textRenderer, midAdv - intHexWidth, height / 2 + 40 - getShiftY(), intHexWidth, 18,
-                Text.literal(""));
-        hexColor = new TextFieldWidget(textRenderer, midAdv + 4, height / 2 + 40 - getShiftY(), intHexWidth, 18, Text.literal(""));
+        intColor = new EditBox(font, midAdv - intHexWidth, height / 2 + 40 - getShiftY(), intHexWidth, 18,
+                Component.literal(""));
+        hexColor = new EditBox(font, midAdv + 4, height / 2 + 40 - getShiftY(), intHexWidth, 18, Component.literal(""));
 
         tfr.setMaxLength(4);
         tfg.setMaxLength(4);
@@ -353,163 +347,166 @@ public class ColorSelector extends XrayScreen {
     }
 
     @Override
-    public boolean charTyped(char key, int modifiers) {
+    public boolean charTyped(CharacterEvent event) {
         if (advanced) {
-            tfr.charTyped(key, modifiers);
-            tfg.charTyped(key, modifiers);
-            tfb.charTyped(key, modifiers);
-            tfh.charTyped(key, modifiers);
-            tfl.charTyped(key, modifiers);
-            tfs.charTyped(key, modifiers);
-            hexColor.charTyped(key, modifiers);
-            intColor.charTyped(key, modifiers);
+            tfr.charTyped(event);
+            tfg.charTyped(event);
+            tfb.charTyped(event);
+            tfh.charTyped(event);
+            tfl.charTyped(event);
+            tfs.charTyped(event);
+            hexColor.charTyped(event);
+            intColor.charTyped(event);
             if (tfr.isFocused())
                 try {
-                    updateRed(tfr.getText().isEmpty() ? 0 : Integer.parseInt(tfr.getText()));
+                    updateRed(tfr.getValue().isEmpty() ? 0 : Integer.parseInt(tfr.getValue()));
                 } catch (Exception ignored) {
                 }
             else if (tfg.isFocused())
                 try {
-                    updateGreen(tfg.getText().isEmpty() ? 0 : Integer.parseInt(tfg.getText()));
+                    updateGreen(tfg.getValue().isEmpty() ? 0 : Integer.parseInt(tfg.getValue()));
                 } catch (Exception ignored) {
                 }
             else if (tfb.isFocused())
                 try {
-                    updateBlue(tfb.getText().isEmpty() ? 0 : Integer.parseInt(tfb.getText()));
+                    updateBlue(tfb.getValue().isEmpty() ? 0 : Integer.parseInt(tfb.getValue()));
                 } catch (Exception ignored) {
                 }
             else if (tfh.isFocused())
                 try {
-                    updateHue(tfh.getText().isEmpty() ? 0 : Integer.parseInt(tfh.getText()));
+                    updateHue(tfh.getValue().isEmpty() ? 0 : Integer.parseInt(tfh.getValue()));
                 } catch (Exception ignored) {
                 }
             else if (tfs.isFocused())
                 try {
-                    updateSaturation(tfs.getText().isEmpty() ? 0 : Integer.parseInt(tfs.getText()));
+                    updateSaturation(tfs.getValue().isEmpty() ? 0 : Integer.parseInt(tfs.getValue()));
                 } catch (Exception ignored) {
                 }
             else if (tfl.isFocused())
                 try {
-                    updateLightness(tfl.getText().isEmpty() ? 0 : Integer.parseInt(tfl.getText()));
+                    updateLightness(tfl.getValue().isEmpty() ? 0 : Integer.parseInt(tfl.getValue()));
                 } catch (Exception ignored) {
                 }
             else if (hexColor.isFocused())
                 try {
-                    String s = hexColor.getText().substring(1);
+                    String s = hexColor.getValue().substring(1);
                     updateColor(s.isEmpty() ? 0 : Integer.parseInt(s, 16));
                 } catch (Exception ignored) {
                 }
             else if (intColor.isFocused())
                 try {
-                    updateColor(intColor.getText().isEmpty() ? 0 : Integer.parseInt(intColor.getText()));
+                    updateColor(intColor.getValue().isEmpty() ? 0 : Integer.parseInt(intColor.getValue()));
                 } catch (Exception ignored) {
                 }
         }
-        return super.charTyped(key, modifiers);
+        return super.charTyped(event);
     }
 
     @Override
-    public boolean keyPressed(int key, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyEvent event) {
         if (advanced) {
-            tfr.keyPressed(key, scanCode, modifiers);
-            tfg.keyPressed(key, scanCode, modifiers);
-            tfb.keyPressed(key, scanCode, modifiers);
-            tfh.keyPressed(key, scanCode, modifiers);
-            tfl.keyPressed(key, scanCode, modifiers);
-            tfs.keyPressed(key, scanCode, modifiers);
-            hexColor.keyPressed(key, scanCode, modifiers);
-            intColor.keyPressed(key, scanCode, modifiers);
+            tfr.keyPressed(event);
+            tfg.keyPressed(event);
+            tfb.keyPressed(event);
+            tfh.keyPressed(event);
+            tfl.keyPressed(event);
+            tfs.keyPressed(event);
+            hexColor.keyPressed(event);
+            intColor.keyPressed(event);
             if (tfr.isFocused())
                 try {
-                    updateRed(tfr.getText().isEmpty() ? 0 : Integer.parseInt(tfr.getText()));
+                    updateRed(tfr.getValue().isEmpty() ? 0 : Integer.parseInt(tfr.getValue()));
                 } catch (Exception ignored) {
 
                 }
             else if (tfg.isFocused())
                 try {
-                    updateGreen(tfg.getText().isEmpty() ? 0 : Integer.parseInt(tfg.getText()));
+                    updateGreen(tfg.getValue().isEmpty() ? 0 : Integer.parseInt(tfg.getValue()));
                 } catch (Exception ignored) {
 
                 }
             else if (tfb.isFocused())
                 try {
-                    updateBlue(tfb.getText().isEmpty() ? 0 : Integer.parseInt(tfb.getText()));
+                    updateBlue(tfb.getValue().isEmpty() ? 0 : Integer.parseInt(tfb.getValue()));
                 } catch (Exception ignored) {
 
                 }
             else if (tfh.isFocused())
                 try {
-                    updateHue(tfh.getText().isEmpty() ? 0 : Integer.parseInt(tfh.getText()));
+                    updateHue(tfh.getValue().isEmpty() ? 0 : Integer.parseInt(tfh.getValue()));
                 } catch (Exception ignored) {
 
                 }
             else if (tfs.isFocused())
                 try {
-                    updateSaturation(tfs.getText().isEmpty() ? 0 : Integer.parseInt(tfs.getText()));
+                    updateSaturation(tfs.getValue().isEmpty() ? 0 : Integer.parseInt(tfs.getValue()));
                 } catch (Exception ignored) {
 
                 }
             else if (tfl.isFocused())
                 try {
-                    updateLightness(tfl.getText().isEmpty() ? 0 : Integer.parseInt(tfl.getText()));
+                    updateLightness(tfl.getValue().isEmpty() ? 0 : Integer.parseInt(tfl.getValue()));
                 } catch (Exception ignored) {
 
                 }
             else if (hexColor.isFocused())
                 try {
-                    String s = hexColor.getText().substring(1);
+                    String s = hexColor.getValue().substring(1);
                     updateColor(s.isEmpty() ? 0 : Integer.parseInt(s, 16));
                 } catch (Exception ignored) {
 
                 }
             else if (intColor.isFocused())
                 try {
-                    updateColor(intColor.getText().isEmpty() ? 0 : Integer.parseInt(intColor.getText()));
+                    updateColor(intColor.getValue().isEmpty() ? 0 : Integer.parseInt(intColor.getValue()));
                 } catch (Exception ignored) {
 
                 }
         }
-        return super.keyPressed(key, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int mouseButton) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int mouseButton = event.button();
         if (advanced) {
             if (mouseButton == 1) {
                 if (GuiUtils.isHover(tfr, (int) mouseX, (int) mouseY)) {
-                    tfr.setText("");
+                    tfr.setValue("");
                     return true;
                 } else if (GuiUtils.isHover(tfg, (int) mouseX, (int) mouseY)) {
-                    tfg.setText("");
+                    tfg.setValue("");
                     return true;
                 } else if (GuiUtils.isHover(tfb, (int) mouseX, (int) mouseY)) {
-                    tfb.setText("");
+                    tfb.setValue("");
                     return true;
                 } else if (GuiUtils.isHover(tfh, (int) mouseX, (int) mouseY)) {
-                    tfh.setText("");
+                    tfh.setValue("");
                     return true;
                 } else if (GuiUtils.isHover(tfl, (int) mouseX, (int) mouseY)) {
-                    tfl.setText("");
+                    tfl.setValue("");
                     return true;
                 } else if (GuiUtils.isHover(tfs, (int) mouseX, (int) mouseY)) {
-                    tfs.setText("");
+                    tfs.setValue("");
                     return true;
                 } else if (GuiUtils.isHover(intColor, (int) mouseX, (int) mouseY)) {
-                    intColor.setText("");
+                    intColor.setValue("");
                     return true;
                 } else if (GuiUtils.isHover(hexColor, (int) mouseX, (int) mouseY)) {
-                    hexColor.setText("#");
+                    hexColor.setValue("#");
                     return true;
                 }
             }
-            tfr.mouseClicked(mouseX, mouseY, mouseButton);
-            tfg.mouseClicked(mouseX, mouseY, mouseButton);
-            tfb.mouseClicked(mouseX, mouseY, mouseButton);
-            tfh.mouseClicked(mouseX, mouseY, mouseButton);
-            tfl.mouseClicked(mouseX, mouseY, mouseButton);
-            tfs.mouseClicked(mouseX, mouseY, mouseButton);
-            intColor.mouseClicked(mouseX, mouseY, mouseButton);
-            hexColor.mouseClicked(mouseX, mouseY, mouseButton);
+            tfr.mouseClicked(event, doubleClick);
+            tfg.mouseClicked(event, doubleClick);
+            tfb.mouseClicked(event, doubleClick);
+            tfh.mouseClicked(event, doubleClick);
+            tfl.mouseClicked(event, doubleClick);
+            tfs.mouseClicked(event, doubleClick);
+            intColor.mouseClicked(event, doubleClick);
+            hexColor.mouseClicked(event, doubleClick);
         }
         drag = DragState.NONE;
         if (mouseButton == 0) {
@@ -553,13 +550,15 @@ public class ColorSelector extends XrayScreen {
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, mouseButton);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int clickedMouseButton, double dx, double dy) {
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        double mouseX = event.x();
+        double mouseY = event.y();
         setColor((int) mouseX, (int) mouseY, drag);
-        return super.mouseDragged(mouseX, mouseY, clickedMouseButton, dx, dy);
+        return super.mouseDragged(event, dx, dy);
     }
 
     private void updateColor(int h, int s, int l) {
@@ -575,17 +574,17 @@ public class ColorSelector extends XrayScreen {
         localHue = h;
         localSaturation = s;
         localLightness = l;
-        tfh.setText("" + localHue);
-        tfs.setText("" + localSaturation);
-        tfl.setText("" + localLightness);
+        tfh.setValue("" + localHue);
+        tfs.setValue("" + localSaturation);
+        tfl.setValue("" + localLightness);
         setPickerState(localHue, localSaturation, localLightness);
 
         color = rgba & 0xffffff;
-        tfr.setText("" + (color >> 16 & 0xFF));
-        tfg.setText("" + (color >> 8 & 0xFF));
-        tfb.setText("" + (color & 0xFF));
-        this.intColor.setText("" + color);
-        this.hexColor.setText("#" + Integer.toHexString(color));
+        tfr.setValue("" + (color >> 16 & 0xFF));
+        tfg.setValue("" + (color >> 8 & 0xFF));
+        tfb.setValue("" + (color & 0xFF));
+        this.intColor.setValue("" + color);
+        this.hexColor.setValue("#" + Integer.toHexString(color));
     }
 
     private void setColor(int mouseX, int mouseY, DragState dragState) {

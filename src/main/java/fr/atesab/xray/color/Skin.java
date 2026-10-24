@@ -3,16 +3,15 @@ package fr.atesab.xray.color;
 import fr.atesab.xray.XrayMain;
 import fr.atesab.xray.utils.GuiUtils;
 import fr.atesab.xray.widget.XraySlider;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import fr.atesab.xray.widget.XrayButton;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.math.MatrixStack;
 
 public enum Skin {
     XRAY(XrayMain.MOD_NAME) {
         @Override
-        public boolean renderSlider(XraySlider widget, DrawContext context, int x, int y, int w, int h) {
+        public boolean renderSlider(XraySlider widget, GuiGraphicsExtractor context, int x, int y, int w, int h) {
             int bgColor;
             if (!widget.active) {
                 bgColor = 0x99_000000;
@@ -25,15 +24,15 @@ public enum Skin {
             GuiUtils.drawRect(context, x, y, x + location, y + h, 0x99_222222);
             GuiUtils.drawRect(context, x + location + 8, y, x + w, y + h, 0x99_222222);
             GuiUtils.drawRect(context, x + location, y, x + location + 8, y + h, bgColor);
-            MinecraftClient minecraft = MinecraftClient.getInstance();
-            TextRenderer font = minecraft.textRenderer;
+            Minecraft minecraft = Minecraft.getInstance();
+            Font font = minecraft.font;
             int color = widget.active ? 16777215 : 10526880;
             GuiUtils.drawCenterString(context, font, widget.getMessage(), x + w / 2, y + (h - 8) / 2, color | 0xFF000000);
             return false;
         }
 
         @Override
-        public boolean renderButton(XrayButton widget, DrawContext context, int x, int y, int w, int h) {
+        public boolean renderButton(XrayButton widget, GuiGraphicsExtractor context, int x, int y, int w, int h) {
             int bgColor;
 
             if (!widget.active) {
@@ -46,8 +45,8 @@ public enum Skin {
                 bgColor = 0x99_666666;
             }
             GuiUtils.drawRect(context, x, y, x + w, y + h, bgColor);
-            MinecraftClient minecraft = MinecraftClient.getInstance();
-            TextRenderer font = minecraft.textRenderer;
+            Minecraft minecraft = Minecraft.getInstance();
+            Font font = minecraft.font;
             int color = widget.active ? 16777215 : 10526880;
             GuiUtils.drawCenterString(context, font, widget.getMessage(), x + w / 2, y + (h - 8) / 2, color | 0xFF000000);
             return false;
@@ -65,7 +64,7 @@ public enum Skin {
         private static final int FREQUENCY = 10_000;
 
         @Override
-        public boolean renderSlider(XraySlider widget, DrawContext context, int x, int y, int w, int h) {
+        public boolean renderSlider(XraySlider widget, GuiGraphicsExtractor context, int x, int y, int w, int h) {
             int bgColor;
             if (!widget.active) {
                 bgColor = 0x99_000000;
@@ -78,15 +77,15 @@ public enum Skin {
             GuiUtils.drawRect(context, x, y, x + location, y + h, 0x99_222222);
             GuiUtils.drawRect(context, x + location + 8, y, x + w, y + h, 0x99_222222);
             GuiUtils.drawRect(context, x + location, y, x + location + 8, y + h, bgColor);
-            MinecraftClient minecraft = MinecraftClient.getInstance();
-            TextRenderer font = minecraft.textRenderer;
+            Minecraft minecraft = Minecraft.getInstance();
+            Font font = minecraft.font;
             int color = widget.active ? 16777215 : 10526880;
             GuiUtils.drawCenterString(context, font, widget.getMessage(), x + w / 2, y + (h - 8) / 2, color | 0xFF000000);
             return false;
         }
 
         @Override
-        public boolean renderButton(XrayButton widget, DrawContext context, int x, int y, int w, int h) {
+        public boolean renderButton(XrayButton widget, GuiGraphicsExtractor context, int x, int y, int w, int h) {
             int bgColor;
 
             if (!widget.active) {
@@ -99,8 +98,8 @@ public enum Skin {
                 bgColor = 0x99_666666 | (0xFFFFFF & GuiUtils.getTimeColor(FREQUENCY / 3, FREQUENCY, 100, 50));
             }
             GuiUtils.drawRect(context, x, y, x + w, y + h, bgColor);
-            MinecraftClient minecraft = MinecraftClient.getInstance();
-            TextRenderer font = minecraft.textRenderer;
+            Minecraft minecraft = Minecraft.getInstance();
+            Font font = minecraft.font;
             int color = widget.active ? 16777215 : 10526880;
             GuiUtils.drawCenterString(context, font, widget.getMessage(), x + w / 2, y + (h - 8) / 2, color | 0xFF000000);
             return false;
@@ -123,11 +122,11 @@ public enum Skin {
         return title;
     }
 
-    public boolean renderSlider(XraySlider widget, DrawContext context, int x, int y, int w, int h) {
+    public boolean renderSlider(XraySlider widget, GuiGraphicsExtractor context, int x, int y, int w, int h) {
         return true;
     }
 
-    public boolean renderButton(XrayButton widget, DrawContext context, int x, int y, int w, int h) {
+    public boolean renderButton(XrayButton widget, GuiGraphicsExtractor context, int x, int y, int w, int h) {
         return true;
     }
 

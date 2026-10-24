@@ -119,5 +119,6 @@
 
   "x13.mod.on": "On",
   "x13.mod.off": "Off",
-  "key.categories.xray": "Xray"
+  "key.categories.xray": "Xray",
+  "key.category.atianxray.xray": "Xray"
 }

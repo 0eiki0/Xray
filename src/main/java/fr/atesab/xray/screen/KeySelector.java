@@ -2,26 +2,27 @@ package fr.atesab.xray.screen;
 
 import fr.atesab.xray.utils.KeyData;
 import fr.atesab.xray.widget.XrayButton;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.Optional;
 import java.util.function.Consumer;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 
 public class KeySelector extends XrayScreen {
-    private static final Text NONE_KEY = Text.translatable("x13.mod.selector.key.none");
+    private static final Component NONE_KEY = Component.translatable("x13.mod.selector.key.none");
 
     private final Consumer<Optional<KeyData>> keyConsumer;
     private Optional<KeyData> value;
     private boolean isWaitingKey = false;
 
-    private ButtonWidget cancelButton;
-    private ButtonWidget keyButton;
-    private ButtonWidget doneButton;
+    private Button cancelButton;
+    private Button keyButton;
+    private Button doneButton;
 
     public KeySelector(Screen parent, KeyData key, Consumer<Optional<KeyData>> keyConsumer) {
         this(parent, Optional.of(key), keyConsumer);
@@ -32,7 +33,7 @@ public class KeySelector extends XrayScreen {
     }
 
     public KeySelector(Screen parent, Optional<KeyData> currentValue, Consumer<Optional<KeyData>> keyConsumer) {
-        super(Text.translatable("x13.mod.selector.key.title"), parent);
+        super(Component.translatable("x13.mod.selector.key.title"), parent);
         value = currentValue;
         this.keyConsumer = keyConsumer;
     }
@@ -57,38 +58,40 @@ public class KeySelector extends XrayScreen {
 
     @Override
     protected void init() {
-        keyButton = addDrawableChild(XrayButton.builder(NONE_KEY, b -> waitKey()).dimensions(width / 2 - 100, height / 2 - 24, 200, 20).build());
-        doneButton = addDrawableChild(XrayButton.builder(Text.translatable("gui.done"), b -> {
+        keyButton = addRenderableWidget(XrayButton.builder(NONE_KEY, b -> waitKey()).bounds(width / 2 - 100, height / 2 - 24, 200, 20).build());
+        doneButton = addRenderableWidget(XrayButton.builder(Component.translatable("gui.done"), b -> {
             keyConsumer.accept(value);
-            client.setScreen(parent);
-        }).dimensions(width / 2 - 100, height / 2, 200, 20).build());
-        cancelButton = addDrawableChild(XrayButton.builder(Text.translatable("gui.cancel"), b -> client.setScreen(parent)).dimensions(width / 2 - 100, height / 2 + 24, 200, 20).build());
+            minecraft.gui.setScreen(parent);
+        }).bounds(width / 2 - 100, height / 2, 200, 20).build());
+        cancelButton = addRenderableWidget(XrayButton.builder(Component.translatable("gui.cancel"), b -> minecraft.gui.setScreen(parent)).bounds(width / 2 - 100, height / 2 + 24, 200, 20).build());
         setKey(value);
         super.init();
     }
 
     @Override
-    public boolean keyReleased(int key, int scanCode, int modifier) {
+    public boolean keyReleased(KeyEvent event) {
+        int key = event.key();
+        int keyCode = event.keycode();
         if (isWaitingKey) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 setKey(Optional.empty());
                 return true;
             }
 
             if (!(
-                    key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL ||
-                            key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT ||
-                            key == GLFW.GLFW_KEY_LEFT_SHIFT || key == GLFW.GLFW_KEY_RIGHT_SHIFT
+                    key == InputConstants.KEY_LCONTROL || key == InputConstants.KEY_RCONTROL ||
+                            key == InputConstants.KEY_LALT || key == InputConstants.KEY_RALT ||
+                            key == InputConstants.KEY_LSHIFT || key == InputConstants.KEY_RSHIFT
             )) {
-                boolean alt = hasAltDown();
-                boolean ctrl = hasControlDown();
-                boolean shift = hasShiftDown();
-                setKey(Optional.of(new KeyData(key, scanCode, alt, ctrl, shift)));
+                boolean alt = event.hasAltDown();
+                boolean ctrl = event.hasControlDown();
+                boolean shift = event.hasShiftDown();
+                setKey(Optional.of(new KeyData(key, keyCode, alt, ctrl, shift)));
                 return true;
             }
         }
 
-        return super.keyReleased(key, scanCode, modifier);
+        return super.keyReleased(event);
     }
 
     @Override
@@ -97,17 +100,17 @@ public class KeySelector extends XrayScreen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderInGameBackground(context);
-        context.drawCenteredTextWithShadow(textRenderer, getTitle(), width / 2, height / 2 - 30 - textRenderer.fontHeight,
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        extractTransparentBackground(context);
+        context.centeredText(font, getTitle(), width / 2, height / 2 - 30 - font.lineHeight,
                 0xffffffff);
 
         if (isWaitingKey) {
-            context.drawCenteredTextWithShadow(textRenderer, Text.translatable("x13.mod.selector.key.presskey"), width / 2,
-                    keyButton.getY() + keyButton.getHeight() / 2 - textRenderer.fontHeight, 0xffffff00);
+            context.centeredText(font, Component.translatable("x13.mod.selector.key.presskey"), width / 2,
+                    keyButton.getY() + keyButton.getHeight() / 2 - font.lineHeight, 0xffffff00);
         }
 
-        super.render(context, mouseX, mouseY, delta);
+        super.extractRenderState(context, mouseX, mouseY, delta);
     }
 
 }

@@ -2,24 +2,24 @@ package fr.atesab.xray.widget;
 
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import fr.atesab.xray.screen.ColorSelector;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
-import net.minecraft.client.gui.widget.PressableWidget;
-import net.minecraft.text.Text;
 
-public class ColorSelectorWidget extends PressableWidget {
+public class ColorSelectorWidget extends AbstractButton {
 
     private final IntConsumer setter;
     private final IntSupplier getter;
-    private final MinecraftClient client;
+    private final Minecraft client;
     private final Screen parent;
 
-    public ColorSelectorWidget(int x, int y, int w, int h, Text text, MinecraftClient mc, Screen parent,
+    public ColorSelectorWidget(int x, int y, int w, int h, Component text, Minecraft mc, Screen parent,
             IntConsumer setter, IntSupplier getter) {
         super(x, y, w, h, text);
         this.setter = setter;
@@ -29,12 +29,12 @@ public class ColorSelectorWidget extends PressableWidget {
     }
 
     @Override
-    protected void appendClickableNarrations(NarrationMessageBuilder builder) {
-        this.appendDefaultNarrations(builder);
+    protected void updateWidgetNarration(NarrationElementOutput builder) {
+        this.defaultButtonNarrationText(builder);
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         boolean hovered = isHovered();
         int color = getter.getAsInt() & 0xFFFFFF;
         if (hovered) {
@@ -45,15 +45,16 @@ public class ColorSelectorWidget extends PressableWidget {
 
         context.fill(getX(), getY(), getX() + width, getY() + height, color);
 
-        Text message = getMessage();
-        TextRenderer textRenderer = client.textRenderer;
-        context.drawCenteredTextWithShadow(textRenderer, message, getX() + width / 2, getY() + height / 2 - textRenderer.fontHeight / 2,
+        Component message = getMessage();
+        Font textRenderer = client.font;
+        context.centeredText(textRenderer, message, getX() + width / 2, getY() + height / 2 - textRenderer.lineHeight / 2,
                 0xFFFFFFFF);
+        this.handleCursor(context);
     }
 
     @Override
-    public void onPress() {
-        client.setScreen(new ColorSelector(parent, setter, getter.getAsInt()));
+    public void onPress(InputWithModifiers input) {
+        client.gui.setScreen(new ColorSelector(parent, setter, getter.getAsInt()));
     }
 
 }

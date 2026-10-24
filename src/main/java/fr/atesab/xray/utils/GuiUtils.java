@@ -1,27 +1,19 @@
 package fr.atesab.xray.utils;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat.DrawMode;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
-import net.minecraft.util.Pair;
-import org.joml.Matrix4f;
+import org.joml.Matrix3x2fStack;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Advanced creative tab <a href="https://github.com/ate47/AdvancedCreativeTab/blob/1.18-forge/src/main/java/fr/atesab/act/utils/GuiUtils.java">GuiUtils</a>
@@ -33,6 +25,9 @@ public class GuiUtils {
     }
 
     public record RGBResult(int red, int green, int blue, int alpha) {
+    }
+
+    public record BoxPos(int x, int y) {
     }
 
     public static final int COLOR_CONTAINER_BORDER = 0xC2C2C2;
@@ -199,7 +194,7 @@ public class GuiUtils {
      * @param bottom   bottom location
      * @param color    the color
      */
-    public static void drawRect(DrawContext graphics, int left, int top, int right, int bottom, int color) {
+    public static void drawRect(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int color) {
         graphics.fill(left, top, right, bottom, color);
     }
 
@@ -216,7 +211,7 @@ public class GuiUtils {
      * @param mouseX       the mouseX
      * @param mouseY       the mouseY
      */
-    public static void drawHoverableRect(DrawContext graphics, int left, int top, int right, int bottom, int color,
+    public static void drawHoverableRect(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int color,
                                          int colorHovered, int mouseX, int mouseY) {
         int c = (isHover(left, top, right - left, bottom - top, mouseX, mouseY) ? colorHovered : color);
         graphics.fill(left, top, right, bottom, c);
@@ -239,7 +234,7 @@ public class GuiUtils {
     }
 
     /**
-     * Check if a {@link ClickableWidget} is hover by a location (mouse)
+     * Check if a {@link AbstractWidget} is hover by a location (mouse)
      *
      * @param widget the widget
      * @param mouseX the mouse x location
@@ -248,7 +243,7 @@ public class GuiUtils {
      * @see #isHover(int, int, int, int, int, int)
      * @since 2.0
      */
-    public static boolean isHover(ClickableWidget widget, int mouseX, int mouseY) {
+    public static boolean isHover(AbstractWidget widget, int mouseX, int mouseY) {
         return isHover(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight(), mouseX, mouseY);
     }
 
@@ -262,7 +257,7 @@ public class GuiUtils {
      * @param mouseX the mouse x location
      * @param mouseY the mouse y location
      * @return true if the field is hover
-     * @see #isHover(ClickableWidget, int, int)
+     * @see #isHover(AbstractWidget, int, int)
      * @since 2.0
      */
     public static boolean isHover(int x, int y, int sizeX, int sizeY, int mouseX, int mouseY) {
@@ -278,13 +273,11 @@ public class GuiUtils {
      * @param y         the y location
      * @since 2.1.1
      */
-    public static void drawItemStack(DrawContext graphics, ItemStack itemstack, int x, int y) {
+    public static void drawItemStack(GuiGraphicsExtractor graphics, ItemStack itemstack, int x, int y) {
         if (itemstack == null || itemstack.isEmpty())
             return;
-        RenderSystem.enableDepthTest();
-        graphics.drawItem(itemstack, x, y);
-        graphics.drawStackOverlay(MinecraftClient.getInstance().textRenderer, itemstack, x, y);
-        RenderSystem.disableBlend();
+        graphics.item(itemstack, x, y);
+        graphics.itemDecorations(Minecraft.getInstance().font, itemstack, x, y);
     }
 
     /**
@@ -297,13 +290,13 @@ public class GuiUtils {
      * @param y            the y location
      * @param color        the color of the text
      * @param height       the height of the text
-     * @see #drawCenterString(DrawContext, TextRenderer, String, int, int, int)
-     * @see #drawRightString(DrawContext, TextRenderer, String, int, int, int)
+     * @see #drawCenterString(GuiGraphicsExtractor, Font, String, int, int, int)
+     * @see #drawRightString(GuiGraphicsExtractor, Font, String, int, int, int)
      * @since 2.0
      */
-    public static void drawString(DrawContext graphics, TextRenderer textRenderer, String text, int x, int y, int color,
+    public static void drawString(GuiGraphicsExtractor graphics, Font textRenderer, String text, int x, int y, int color,
                                   int height) {
-        graphics.drawText(textRenderer, text, x, y + height / 2 - textRenderer.fontHeight / 2, color, false);
+        graphics.text(textRenderer, text, x, y + height / 2 - textRenderer.lineHeight / 2, color, false);
     }
 
     /**
@@ -316,13 +309,13 @@ public class GuiUtils {
      * @param y            the y location
      * @param color        the color of the text
      * @param height       the height of the text
-     * @see #drawCenterString(DrawContext, TextRenderer, String, int, int, int)
-     * @see #drawRightString(DrawContext, TextRenderer, String, int, int, int)
+     * @see #drawCenterString(GuiGraphicsExtractor, Font, String, int, int, int)
+     * @see #drawRightString(GuiGraphicsExtractor, Font, String, int, int, int)
      * @since 2.0
      */
-    public static void drawString(DrawContext graphics, TextRenderer textRenderer, Text text, int x, int y, int color,
+    public static void drawString(GuiGraphicsExtractor graphics, Font textRenderer, Component text, int x, int y, int color,
                                   int height) {
-        graphics.drawText(textRenderer, text, x, y + height / 2 - textRenderer.fontHeight / 2, color, false);
+        graphics.text(textRenderer, text, x, y + height / 2 - textRenderer.lineHeight / 2, color, false);
     }
 
     /**
@@ -334,12 +327,12 @@ public class GuiUtils {
      * @param x            the x location
      * @param y            the y location
      * @param color        the color of the text
-     * @see #drawCenterString(DrawContext, TextRenderer, String, int, int, int, int)
-     * @see #drawRightString(DrawContext, TextRenderer, String, int, int, int)
+     * @see #drawCenterString(GuiGraphicsExtractor, Font, String, int, int, int, int)
+     * @see #drawRightString(GuiGraphicsExtractor, Font, String, int, int, int)
      * @since 2.0
      */
-    public static void drawString(DrawContext graphics, TextRenderer textRenderer, String text, int x, int y, int color) {
-        drawString(graphics, textRenderer, text, x, y, color, textRenderer.fontHeight);
+    public static void drawString(GuiGraphicsExtractor graphics, Font textRenderer, String text, int x, int y, int color) {
+        drawString(graphics, textRenderer, text, x, y, color, textRenderer.lineHeight);
     }
 
     /**
@@ -351,13 +344,13 @@ public class GuiUtils {
      * @param x            x text location
      * @param y            y text location
      * @param color        text color
-     * @see #drawCenterString(DrawContext, TextRenderer, String, int, int, int)
-     * @see #drawRightString(DrawContext, TextRenderer, String, int, int, int, int)
+     * @see #drawCenterString(GuiGraphicsExtractor, Font, String, int, int, int)
+     * @see #drawRightString(GuiGraphicsExtractor, Font, String, int, int, int, int)
      * @since 2.0
      */
-    public static void drawCenterString(DrawContext stack, TextRenderer textRenderer, String text, int x, int y,
+    public static void drawCenterString(GuiGraphicsExtractor stack, Font textRenderer, String text, int x, int y,
                                         int color) {
-        drawCenterString(stack, textRenderer, text, x, y, color, textRenderer.fontHeight);
+        drawCenterString(stack, textRenderer, text, x, y, color, textRenderer.lineHeight);
     }
 
     /**
@@ -370,14 +363,14 @@ public class GuiUtils {
      * @param y            y text location
      * @param color        text color
      * @param height       segment length
-     * @see #drawCenterString(DrawContext, TextRenderer, String, int, int, int, int)
-     * @see #drawString(DrawContext, TextRenderer, String, int, int, int)
+     * @see #drawCenterString(GuiGraphicsExtractor, Font, String, int, int, int, int)
+     * @see #drawString(GuiGraphicsExtractor, Font, String, int, int, int)
      * @since 2.0
      */
-    public static void drawCenterString(DrawContext graphics, TextRenderer textRenderer, String text, int x, int y,
+    public static void drawCenterString(GuiGraphicsExtractor graphics, Font textRenderer, String text, int x, int y,
                                         int color,
                                         int height) {
-        drawString(graphics, textRenderer, text, x - textRenderer.getWidth(text) / 2, y, color, height);
+        drawString(graphics, textRenderer, text, x - textRenderer.width(text) / 2, y, color, height);
     }
 
     /**
@@ -390,14 +383,14 @@ public class GuiUtils {
      * @param y            y text location
      * @param color        text color
      * @param height       segment length
-     * @see #drawCenterString(DrawContext, TextRenderer, String, int, int, int, int)
-     * @see #drawString(DrawContext, TextRenderer, String, int, int, int)
+     * @see #drawCenterString(GuiGraphicsExtractor, Font, String, int, int, int, int)
+     * @see #drawString(GuiGraphicsExtractor, Font, String, int, int, int)
      * @since 2.0
      */
-    public static void drawCenterString(DrawContext stack, TextRenderer textRenderer, Text text, int x, int y,
+    public static void drawCenterString(GuiGraphicsExtractor stack, Font textRenderer, Component text, int x, int y,
                                         int color,
                                         int height) {
-        drawString(stack, textRenderer, text, x - textRenderer.getWidth(text) / 2, y, color, height);
+        drawString(stack, textRenderer, text, x - textRenderer.width(text) / 2, y, color, height);
     }
 
     /**
@@ -409,13 +402,13 @@ public class GuiUtils {
      * @param x            x text location
      * @param y            y text location
      * @param color        text color
-     * @see #drawCenterString(DrawContext, TextRenderer, String, int, int, int, int)
-     * @see #drawString(DrawContext, TextRenderer, String, int, int, int)
+     * @see #drawCenterString(GuiGraphicsExtractor, Font, String, int, int, int, int)
+     * @see #drawString(GuiGraphicsExtractor, Font, String, int, int, int)
      * @since 2.0
      */
-    public static void drawCenterString(DrawContext stack, TextRenderer textRenderer, Text text, int x, int y,
+    public static void drawCenterString(GuiGraphicsExtractor stack, Font textRenderer, Component text, int x, int y,
                                         int color) {
-        drawString(stack, textRenderer, text, x - textRenderer.getWidth(text) / 2, y, color, textRenderer.fontHeight);
+        drawString(stack, textRenderer, text, x - textRenderer.width(text) / 2, y, color, textRenderer.lineHeight);
     }
 
     /**
@@ -427,14 +420,14 @@ public class GuiUtils {
      * @param x            the x location
      * @param y            the y location
      * @param color        the color of the text
-     * @see #drawCenterString(DrawContext, TextRenderer, String, int, int, int, int)
-     * @see #drawString(DrawContext, TextRenderer, String, int, int, int)
+     * @see #drawCenterString(GuiGraphicsExtractor, Font, String, int, int, int, int)
+     * @see #drawString(GuiGraphicsExtractor, Font, String, int, int, int)
      * @since 2.0
      */
 
-    public static void drawRightString(DrawContext stack, TextRenderer textRenderer, String text, int x, int y,
+    public static void drawRightString(GuiGraphicsExtractor stack, Font textRenderer, String text, int x, int y,
                                        int color) {
-        drawRightString(stack, textRenderer, text, x, y, color, textRenderer.fontHeight);
+        drawRightString(stack, textRenderer, text, x, y, color, textRenderer.lineHeight);
     }
 
     /**
@@ -447,36 +440,36 @@ public class GuiUtils {
      * @param y            the y location
      * @param color        the color of the text
      * @param height       the height of the text
-     * @see #drawString(DrawContext, TextRenderer, String, int, int, int)
-     * @see #drawCenterString(DrawContext, TextRenderer, String, int, int, int)
+     * @see #drawString(GuiGraphicsExtractor, Font, String, int, int, int)
+     * @see #drawCenterString(GuiGraphicsExtractor, Font, String, int, int, int)
      * @since 2.0
      */
-    public static void drawRightString(DrawContext stack, TextRenderer textRenderer, String text, int x, int y,
+    public static void drawRightString(GuiGraphicsExtractor stack, Font textRenderer, String text, int x, int y,
                                        int color,
                                        int height) {
-        drawString(stack, textRenderer, text, x - textRenderer.getWidth(text), y, color, height);
+        drawString(stack, textRenderer, text, x - textRenderer.width(text), y, color, height);
     }
 
     /**
-     * Draw a String to the right of a {@link ClickableWidget}
+     * Draw a String to the right of a {@link AbstractWidget}
      *
      * @param stack        the stack
      * @param textRenderer the textRenderer
      * @param text         the string to render
      * @param field        the widget
      * @param color        the color of the text
-     * @see #drawRightString(DrawContext, TextRenderer, String, int, int, int)
-     * @see #drawRightString(DrawContext, TextRenderer, String, int, int, int, int)
+     * @see #drawRightString(GuiGraphicsExtractor, Font, String, int, int, int)
+     * @see #drawRightString(GuiGraphicsExtractor, Font, String, int, int, int, int)
      * @since 2.0
      */
-    public static void drawRightString(DrawContext stack, TextRenderer textRenderer, String text,
-                                       ClickableWidget field,
+    public static void drawRightString(GuiGraphicsExtractor stack, Font textRenderer, String text,
+                                       AbstractWidget field,
                                        int color) {
         drawRightString(stack, textRenderer, text, field.getX(), field.getY(), color, field.getHeight());
     }
 
     /**
-     * Draw a String to the right of a {@link ClickableWidget} with offsets
+     * Draw a String to the right of a {@link AbstractWidget} with offsets
      *
      * @param stack        the stack
      * @param textRenderer the textRenderer
@@ -485,11 +478,11 @@ public class GuiUtils {
      * @param color        the color of the text
      * @param offsetX      the x offset
      * @param offsetY      the y offset
-     * @see #drawRightString(DrawContext, TextRenderer, String, ClickableWidget, int)
+     * @see #drawRightString(GuiGraphicsExtractor, Font, String, AbstractWidget, int)
      * @since 2.0
      */
-    public static void drawRightString(DrawContext stack,
-                                       TextRenderer textRenderer, String text, ClickableWidget field, int color, int offsetX,
+    public static void drawRightString(GuiGraphicsExtractor stack,
+                                       Font textRenderer, String text, AbstractWidget field, int color, int offsetX,
                                        int offsetY) {
         drawRightString(stack, textRenderer, text, field.getX() + offsetX, field.getY() + offsetY, color, field.getHeight());
     }
@@ -504,18 +497,18 @@ public class GuiUtils {
      * @param component text
      * @param color     color
      */
-    public static void drawTextComponentScaled(DrawContext graphics, int x, int y, int height,
-                                               Text component, int color) {
-        MinecraftClient minecraft = MinecraftClient.getInstance();
-        TextRenderer font = minecraft.textRenderer;
-        float scaleX = (float) height / font.fontHeight;
-        float scaleY = (float) height / font.fontHeight;
-        MatrixStack matrixStack = graphics.getMatrices();
-        matrixStack.translate(x, y, 0);
-        matrixStack.scale(scaleX, scaleY, 1f);
-        graphics.drawText(font, component, 0, 0, color, false);
-        matrixStack.scale(1 / scaleX, 1 / scaleY, 1f);
-        matrixStack.translate(-x, -y, 0);
+    public static void drawTextComponentScaled(GuiGraphicsExtractor graphics, int x, int y, int height,
+                                               Component component, int color) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Font font = minecraft.font;
+        float scaleX = (float) height / font.lineHeight;
+        float scaleY = (float) height / font.lineHeight;
+        Matrix3x2fStack matrixStack = graphics.pose();
+        matrixStack.pushMatrix();
+        matrixStack.translate(x, y);
+        matrixStack.scale(scaleX, scaleY);
+        graphics.text(font, component, 0, 0, color, false);
+        matrixStack.popMatrix();
     }
 
     /**
@@ -528,19 +521,19 @@ public class GuiUtils {
      * @param component text
      * @param color     color
      */
-    public static void drawCenteredTextComponentScaled(DrawContext graphics, int x, int y, int height,
-                                                       Text component, int color) {
-        MinecraftClient minecraft = MinecraftClient.getInstance();
-        TextRenderer font = minecraft.textRenderer;
-        float scaleX = (float) height / font.fontHeight;
-        float scaleY = (float) height / font.fontHeight;
-        MatrixStack matrixStack = graphics.getMatrices();
-        matrixStack.translate(x, y, 0);
-        matrixStack.scale(scaleX, scaleY, 1f);
-        int size = font.getWidth(component);
-        graphics.drawText(font, component, -size / 2, 0, color, false);
-        matrixStack.scale(1 / scaleX, 1 / scaleY, 1f);
-        matrixStack.translate(-x, -y, 0);
+    public static void drawCenteredTextComponentScaled(GuiGraphicsExtractor graphics, int x, int y, int height,
+                                                       Component component, int color) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Font font = minecraft.font;
+        float scaleX = (float) height / font.lineHeight;
+        float scaleY = (float) height / font.lineHeight;
+        Matrix3x2fStack matrixStack = graphics.pose();
+        matrixStack.pushMatrix();
+        matrixStack.translate(x, y);
+        matrixStack.scale(scaleX, scaleY);
+        int size = font.width(component);
+        graphics.text(font, component, -size / 2, 0, color, false);
+        matrixStack.popMatrix();
     }
 
     /**
@@ -553,19 +546,19 @@ public class GuiUtils {
      * @param component text
      * @param color     color
      */
-    public static void drawRightTextComponentScaled(DrawContext graphics, int x, int y, int height,
-                                                    Text component, int color) {
-        MinecraftClient minecraft = MinecraftClient.getInstance();
-        TextRenderer font = minecraft.textRenderer;
-        float scaleX = (float) height / font.fontHeight;
-        float scaleY = (float) height / font.fontHeight;
-        MatrixStack matrixStack = graphics.getMatrices();
-        matrixStack.translate(x, y, 0);
-        matrixStack.scale(scaleX, scaleY, 1f);
-        int size = font.getWidth(component);
-        graphics.drawText(font, component, -size, 0, color, false);
-        matrixStack.scale(1 / scaleX, 1 / scaleY, 1f);
-        matrixStack.translate(-x, -y, 0);
+    public static void drawRightTextComponentScaled(GuiGraphicsExtractor graphics, int x, int y, int height,
+                                                    Component component, int color) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Font font = minecraft.font;
+        float scaleX = (float) height / font.lineHeight;
+        float scaleY = (float) height / font.lineHeight;
+        Matrix3x2fStack matrixStack = graphics.pose();
+        matrixStack.pushMatrix();
+        matrixStack.translate(x, y);
+        matrixStack.scale(scaleX, scaleY);
+        int size = font.width(component);
+        graphics.text(font, component, -size, 0, color, false);
+        matrixStack.popMatrix();
     }
 
     /**
@@ -581,18 +574,19 @@ public class GuiUtils {
      * @param args         the lines to show
      * @since 2.1
      */
-    public static void drawTextBox(DrawContext graphics, TextRenderer textRenderer, int x, int y, int parentWidth,
+    public static void drawTextBox(GuiGraphicsExtractor graphics, Font textRenderer, int x, int y, int parentWidth,
                                    int parentHeight,
                                    float zLevel, String... args) {
         List<String> text = Arrays.asList(args);
-        int width = text.isEmpty() ? 0 : text.stream().mapToInt(textRenderer::getWidth).max().getAsInt();
-        int height = text.size() * (1 + textRenderer.fontHeight);
-        Pair<Integer, Integer> pos = getRelativeBoxPos(x, y, width, height, parentWidth, parentHeight);
-        drawBox(graphics, pos.getLeft(), pos.getRight(), width, height, zLevel);
-        text.forEach(l -> {
-            drawString(graphics, textRenderer, l, pos.getLeft(), pos.getRight(), 0xffffffff);
-            pos.setRight(pos.getRight() + (1 + textRenderer.fontHeight));
-        });
+        int width = text.isEmpty() ? 0 : text.stream().mapToInt(textRenderer::width).max().getAsInt();
+        int height = text.size() * (1 + textRenderer.lineHeight);
+        BoxPos pos = getRelativeBoxPos(x, y, width, height, parentWidth, parentHeight);
+        drawBox(graphics, pos.x(), pos.y(), width, height, zLevel);
+        int lineY = pos.y();
+        for (String l : text) {
+            drawString(graphics, textRenderer, l, pos.x(), lineY, 0xffffffff);
+            lineY += 1 + textRenderer.lineHeight;
+        }
     }
 
     /**
@@ -606,105 +600,33 @@ public class GuiUtils {
      * @param zLevel   zlevel of the screen
      * @since 2.0
      */
-    public static void drawBox(DrawContext graphics, int x, int y, int width, int height, float zLevel) {
+    public static void drawBox(GuiGraphicsExtractor graphics, int x, int y, int width, int height, float zLevel) {
         // -267386864 0xF0100010 | 1347420415 0x505000FF | 1344798847 0x5028007F
-        int z = (int) zLevel - 50;
-        graphics.fillGradient(x - 3, y - 4, x + width + 3, y - 3, z, 0xF0100010, 0xF0100010);
-        graphics.fillGradient(x - 3, y + height + 3, x + width + 3, y + height + 4, z, 0xF0100010, 0xF0100010);
-        graphics.fillGradient(x - 3, y - 3, x + width + 3, y + height + 3, z, 0xF0100010, 0xF0100010);
-        graphics.fillGradient(x - 4, y - 3, x - 3, y + height + 3, z, 0xF0100010, 0xF0100010);
-        graphics.fillGradient(x + width + 3, y - 3, x + width + 4, y + height + 3, z, 0xF0100010, 0xF0100010);
-        graphics.fillGradient(x - 3, y - 3 + 1, x - 3 + 1, y + height + 3 - 1, z, 0x505000FF, 0x5028007F);
-        graphics.fillGradient(x + width + 2, y - 3 + 1, x + width + 3, y + height + 3 - 1, z, 0x505000FF, 0x5028007F);
-        graphics.fillGradient(x - 3, y - 3, x + width + 3, y - 3 + 1, z, 0x505000FF, 0x505000FF);
-        graphics.fillGradient(x - 3, y + height + 2, x + width + 3, y + height + 3, z, 0x5028007F, 0x5028007F);
-        RenderSystem.disableBlend();
+        graphics.fillGradient(x - 3, y - 4, x + width + 3, y - 3, 0xF0100010, 0xF0100010);
+        graphics.fillGradient(x - 3, y + height + 3, x + width + 3, y + height + 4, 0xF0100010, 0xF0100010);
+        graphics.fillGradient(x - 3, y - 3, x + width + 3, y + height + 3, 0xF0100010, 0xF0100010);
+        graphics.fillGradient(x - 4, y - 3, x - 3, y + height + 3, 0xF0100010, 0xF0100010);
+        graphics.fillGradient(x + width + 3, y - 3, x + width + 4, y + height + 3, 0xF0100010, 0xF0100010);
+        graphics.fillGradient(x - 3, y - 3 + 1, x - 3 + 1, y + height + 3 - 1, 0x505000FF, 0x5028007F);
+        graphics.fillGradient(x + width + 2, y - 3 + 1, x + width + 3, y + height + 3 - 1, 0x505000FF, 0x5028007F);
+        graphics.fillGradient(x - 3, y - 3, x + width + 3, y - 3 + 1, 0x505000FF, 0x505000FF);
+        graphics.fillGradient(x - 3, y + height + 2, x + width + 3, y + height + 3, 0x5028007F, 0x5028007F);
     }
 
-    public static void renderItemIdentity(DrawContext graphics, ItemStack stack, int x, int y) {
-        MatrixStack pose = graphics.getMatrices();
-        pose.push();
-        pose.loadIdentity();
-        graphics.drawItem(stack, x, y);
-        pose.pop();
+    public static void renderItemIdentity(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y) {
+        Matrix3x2fStack pose = graphics.pose();
+        pose.pushMatrix();
+        pose.identity();
+        graphics.item(stack, x, y);
+        pose.popMatrix();
     }
 
-    public static void renderItemDecorationIdentity(DrawContext graphics, TextRenderer font, ItemStack stack, int x, int y) {
-        MatrixStack pose = graphics.getMatrices();
-        pose.push();
-        pose.loadIdentity();
-        graphics.drawStackOverlay(font, stack, x, y);
-        pose.pop();
-    }
-
-    /**
-     * Draw a rectangle with a vertical gradient
-     *
-     * @param stack      matrix stack
-     * @param left       left location
-     * @param top        top location
-     * @param right      right location
-     * @param bottom     bottom location
-     * @param startColor startColor color
-     * @param endColor   endColor color
-     * @param zLevel     zLevel of the screen
-     * @see #drawGradientRect(MatrixStack, int, int, int, int, int, int, int, int,
-     * float)
-     * @since 2.0
-     */
-    public static void drawGradientRect(MatrixStack stack, int left, int top, int right, int bottom, int startColor,
-                                        int endColor, float zLevel) {
-        drawGradientRect(stack, left, top, right, bottom, startColor, startColor, endColor, endColor, zLevel);
-    }
-
-    /**
-     * Draw a gradient rectangle
-     *
-     * @param stack            matrix stack
-     * @param left             left location
-     * @param top              top location
-     * @param right            right location
-     * @param bottom           bottom location
-     * @param rightTopColor    rightTopColor color (ARGB)
-     * @param leftTopColor     leftTopColor color (ARGB)
-     * @param leftBottomColor  leftBottomColor color (ARGB)
-     * @param rightBottomColor rightBottomColor color (ARGB)
-     * @param zLevel           zLevel of the screen
-     * @see #drawGradientRect(MatrixStack, int, int, int, int, int, int, float)
-     * @since 2.0
-     */
-    public static void drawGradientRect(MatrixStack stack, int left, int top, int right, int bottom, int rightTopColor,
-                                        int leftTopColor, int leftBottomColor, int rightBottomColor, float zLevel) {
-        float alphaRightTop = (float) (rightTopColor >> 24 & 255) / 255.0F;
-        float redRightTop = (float) (rightTopColor >> 16 & 255) / 255.0F;
-        float greenRightTop = (float) (rightTopColor >> 8 & 255) / 255.0F;
-        float blueRightTop = (float) (rightTopColor & 255) / 255.0F;
-        float alphaLeftTop = (float) (leftTopColor >> 24 & 255) / 255.0F;
-        float redLeftTop = (float) (leftTopColor >> 16 & 255) / 255.0F;
-        float greenLeftTop = (float) (leftTopColor >> 8 & 255) / 255.0F;
-        float blueLeftTop = (float) (leftTopColor & 255) / 255.0F;
-        float alphaLeftBottom = (float) (leftBottomColor >> 24 & 255) / 255.0F;
-        float redLeftBottom = (float) (leftBottomColor >> 16 & 255) / 255.0F;
-        float greenLeftBottom = (float) (leftBottomColor >> 8 & 255) / 255.0F;
-        float blueLeftBottom = (float) (leftBottomColor & 255) / 255.0F;
-        float alphaRightBottom = (float) (rightBottomColor >> 24 & 255) / 255.0F;
-        float redRightBottom = (float) (rightBottomColor >> 16 & 255) / 255.0F;
-        float greenRightBottom = (float) (rightBottomColor >> 8 & 255) / 255.0F;
-        float blueRightBottom = (float) (rightBottomColor & 255) / 255.0F;
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-        RenderSystem.blendFuncSeparate(GlStateManager.SrcFactor.SRC_ALPHA,
-                GlStateManager.DstFactor.ONE_MINUS_SRC_ALPHA, GlStateManager.SrcFactor.ONE,
-                GlStateManager.DstFactor.ZERO);
-        BufferBuilder bufferbuilder = Tessellator.getInstance().begin(DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-        Matrix4f mat = stack.peek().getPositionMatrix();
-        bufferbuilder.vertex(mat, right, top, zLevel).color(redRightTop, greenRightTop, blueRightTop, alphaRightTop);
-        bufferbuilder.vertex(mat, left, top, zLevel).color(redLeftTop, greenLeftTop, blueLeftTop, alphaLeftTop);
-        bufferbuilder.vertex(mat, left, bottom, zLevel).color(redLeftBottom, greenLeftBottom, blueLeftBottom, alphaLeftBottom);
-        bufferbuilder.vertex(mat, right, bottom, zLevel).color(redRightBottom, greenRightBottom, blueRightBottom, alphaRightBottom);
-        BufferRenderer.drawWithGlobalProgram(bufferbuilder.end());
-        RenderSystem.disableBlend();
+    public static void renderItemDecorationIdentity(GuiGraphicsExtractor graphics, Font font, ItemStack stack, int x, int y) {
+        Matrix3x2fStack pose = graphics.pose();
+        pose.pushMatrix();
+        pose.identity();
+        graphics.itemDecorations(font, stack, x, y);
+        pose.popMatrix();
     }
 
     /**
@@ -720,7 +642,7 @@ public class GuiUtils {
      * @return (x, y) location
      * @since 2.0
      */
-    public static Pair<Integer, Integer> getRelativeBoxPos(int x, int y, int width, int height, int parentWidth,
+    public static BoxPos getRelativeBoxPos(int x, int y, int width, int height, int parentWidth,
                                                            int parentHeight) {
         if (x + width > parentWidth) {
             x -= width + 5;
@@ -734,13 +656,14 @@ public class GuiUtils {
                 y = 0;
         } else
             y += 12;
-        return new Pair<>(x, y);
+        return new BoxPos(x, y);
     }
 
     /**
-     * Draws a scaled, textured, tiled modal rect at z = 0. This method isn't used
-     * anywhere in vanilla code.
+     * Draws a scaled texture
      *
+     * @param graphics   the graphics
+     * @param texture    the texture
      * @param x          x location
      * @param y          y location
      * @param u          x uv location
@@ -752,68 +675,9 @@ public class GuiUtils {
      * @param tileWidth  tile width
      * @param tileHeight tile height
      */
-    public static void drawScaledCustomSizeModalRect(int x, int y, float u, float v, int uWidth, int vHeight, int width,
-                                                     int height, float tileWidth, float tileHeight) {
-        drawScaledCustomSizeModalRect(x, y, u, v, uWidth, vHeight, width, height, tileWidth, tileHeight, 0xffffff);
-    }
-
-    /**
-     * Draws a scaled, textured, tiled modal rect at z = 0. This method isn't used
-     * anywhere in vanilla code.
-     *
-     * @param x          x location
-     * @param y          y location
-     * @param u          x uv location
-     * @param v          y uv location
-     * @param uWidth     uv width
-     * @param vHeight    uv height
-     * @param width      width
-     * @param height     height
-     * @param tileWidth  tile width
-     * @param tileHeight tile height
-     * @param color      tile color
-     */
-    public static void drawScaledCustomSizeModalRect(int x, int y, float u, float v, int uWidth, int vHeight, int width,
-                                                     int height, float tileWidth, float tileHeight, int color) {
-        drawScaledCustomSizeModalRect(x, y, u, v, uWidth, vHeight, width, height, tileWidth, tileHeight, color, false);
-    }
-
-    /**
-     * Draws a scaled, textured, tiled modal rect at z = 0. This method isn't used
-     * anywhere in vanilla code.
-     *
-     * @param x          x location
-     * @param y          y location
-     * @param u          x uv location
-     * @param v          y uv location
-     * @param uWidth     uv width
-     * @param vHeight    uv height
-     * @param width      width
-     * @param height     height
-     * @param tileWidth  tile width
-     * @param tileHeight tile height
-     * @param color      tile color
-     * @param useAlpha   use the alpha of the color
-     */
-    public static void drawScaledCustomSizeModalRect(int x, int y, float u, float v, int uWidth, int vHeight, int width,
-                                                     int height, float tileWidth, float tileHeight, int color, boolean useAlpha) {
-        float scaleX = 1.0F / tileWidth;
-        float scaleY = 1.0F / tileHeight;
-        int red = (color >> 16) & 0xFF;
-        int green = (color >> 8) & 0xFF;
-        int blue = color & 0xFF;
-        int alpha = useAlpha ? (color >> 24) : 0xff;
-        Tessellator tesselator = Tessellator.getInstance();
-        BufferBuilder bufferbuilder = tesselator.begin(DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-        bufferbuilder.vertex((float) x, (float) (y + height), 0.0F)
-                .texture((float) (u * scaleX), (float) ((v + (float) vHeight) * scaleY)).color(red, green, blue, alpha);
-        bufferbuilder.vertex((float) (x + width), (float) (y + height), 0.0F)
-                .texture((float) ((u + (float) uWidth) * scaleX), (float) ((v + (float) vHeight) * scaleY))
-                .color(red, green, blue, alpha);
-        bufferbuilder.vertex((float) (x + width), (float) y, 0.0F)
-                .texture((float) ((u + (float) uWidth) * scaleX), (float) (v * scaleY)).color(red, green, blue, alpha);
-        bufferbuilder.vertex((float) x, (float) y, 0.0F).texture((float) (u * scaleX), (float) (v * scaleY))
-                .color(red, green, blue, alpha);
-        try { BufferRenderer.drawWithGlobalProgram(bufferbuilder.end()); } catch(IllegalStateException state) { System.out.println(state.getMessage());}
+    public static void drawScaledCustomSizeModalRect(GuiGraphicsExtractor graphics, Identifier texture, int x, int y,
+                                                     float u, float v, int uWidth, int vHeight, int width,
+                                                     int height, int tileWidth, int tileHeight) {
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, width, height, uWidth, vHeight, tileWidth, tileHeight);
     }
 }

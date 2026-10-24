@@ -1,20 +1,16 @@
 package fr.atesab.xray.widget;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import org.joml.Matrix3x2fStack;
 
-import fr.atesab.xray.utils.GuiUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
-import net.minecraft.client.gui.widget.PressableWidget;
-import net.minecraft.client.render.item.ItemRenderer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
-import org.joml.Matrix4fStack;
-
-public class MenuWidget extends PressableWidget {
+public class MenuWidget extends AbstractButton {
     public interface OnPress {
         void onPress();
     }
@@ -22,15 +18,15 @@ public class MenuWidget extends PressableWidget {
     private final ItemStack itemStack;
     private final OnPress onPress;
 
-    public MenuWidget(int x, int y, int w, int h, Text text, ItemStack stack, OnPress onPress) {
+    public MenuWidget(int x, int y, int w, int h, Component text, ItemStack stack, OnPress onPress) {
         super(x, y, w, h, text);
         this.onPress = onPress;
         this.itemStack = stack;
     }
 
     @Override
-    public void renderWidget(DrawContext graphics, int mouseX, int mouseY, float delta) {
-        MinecraftClient client = MinecraftClient.getInstance();
+    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        Minecraft client = Minecraft.getInstance();
         boolean hovered = isHovered();
         int centerX = getX() + width / 2;
         int color;
@@ -42,40 +38,37 @@ public class MenuWidget extends PressableWidget {
 
         graphics.fill(getX(), getY(), getX() + width, getY() + height, color);
 
-        Text message = getMessage();
-        TextRenderer textRenderer = client.textRenderer;
-        ItemRenderer renderer = client.getItemRenderer();
-        Matrix4fStack modelStack = RenderSystem.getModelViewStack();
-        modelStack.pushMatrix();
+        Component message = getMessage();
+        Font textRenderer = client.font;
+        Matrix3x2fStack stack = graphics.pose();
+        stack.pushMatrix();
 
         int stackCenterX = getX() + width / 2;
         int stackCenterY = getY() + height * 2 / 5;
-        modelStack.translate(stackCenterX, stackCenterY, 0);
+        stack.translate(stackCenterX, stackCenterY);
         float scaleX = getWidth() * 3 / 4f / 16f;
         float scaleY = getHeight() * 3 / 4f / 16f;
-        modelStack.scale(scaleX, scaleY, 1);
-        GuiUtils.renderItemIdentity(graphics, itemStack, -8, -8);
-        modelStack.popMatrix();
+        stack.scale(scaleX, scaleY);
+        graphics.item(itemStack, -8, -8);
+        stack.popMatrix();
 
-        MatrixStack stack = graphics.getMatrices();
-        stack.push();
-        stack.translate(centerX, getY() + getHeight(), 0);
-        float scale = getHeight() / 7f / textRenderer.fontHeight;
-        stack.scale(scale, scale, 1);
-        int textColor = this.active ? 16777215 : 10526880;
-        graphics.drawCenteredTextWithShadow(textRenderer, message, 0, -textRenderer.fontHeight, textColor);
-        stack.scale(1 / scale, 1 / scale, 1);
-        stack.translate(-centerX, -getY() - getHeight(), 0);
-        stack.pop();
+        stack.pushMatrix();
+        stack.translate(centerX, getY() + getHeight());
+        float scale = getHeight() / 7f / textRenderer.lineHeight;
+        stack.scale(scale, scale);
+        int textColor = this.active ? 0xFFFFFFFF : 0xFFA0A0A0;
+        graphics.centeredText(textRenderer, message, 0, -textRenderer.lineHeight, textColor);
+        stack.popMatrix();
+        this.handleCursor(graphics);
     }
 
     @Override
-    protected void appendClickableNarrations(NarrationMessageBuilder builder) {
-        this.appendDefaultNarrations(builder);
+    protected void updateWidgetNarration(NarrationElementOutput builder) {
+        this.defaultButtonNarrationText(builder);
     }
 
     @Override
-    public void onPress() {
+    public void onPress(InputWithModifiers input) {
         onPress.onPress();
     }
 

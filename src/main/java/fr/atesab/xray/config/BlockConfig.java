@@ -1,35 +1,30 @@
 package fr.atesab.xray.config;
 
+import fr.atesab.xray.utils.LazyItemStack;
 import java.util.Objects;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import com.google.gson.annotations.Expose;
-
-import net.minecraft.registry.Registries;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import fr.atesab.xray.SideRenderer;
 import fr.atesab.xray.XrayMain;
 import fr.atesab.xray.color.EnumElement;
 import fr.atesab.xray.view.ViewMode;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.text.Text;
-
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.BlockView;
 
 public class BlockConfig extends AbstractModeConfig implements SideRenderer, Cloneable {
     public enum Template implements EnumElement {
         // @formatter:off
-        BLANK("x13.mod.template.blank", new ItemStack(Items.PAPER), new BlockConfig()),
-        XRAY("x13.mod.template.xray", new ItemStack(Blocks.DIAMOND_ORE), new BlockConfig(
-                GLFW.GLFW_KEY_X,
+        BLANK("x13.mod.template.blank", new LazyItemStack(Items.PAPER), new BlockConfig()),
+        XRAY("x13.mod.template.xray", new LazyItemStack(Blocks.DIAMOND_ORE), new BlockConfig(
+                InputConstants.KEY_X,
                 0,
                 "Xray",
                 ViewMode.EXCLUSIVE,
@@ -47,7 +42,7 @@ public class BlockConfig extends AbstractModeConfig implements SideRenderer, Clo
                 Blocks.RAW_COPPER_BLOCK, Blocks.RAW_GOLD_BLOCK, Blocks.RAW_IRON_BLOCK, Blocks.CRYING_OBSIDIAN,
 
                 // 1.18
-                Blocks.COPPER_BLOCK,
+                Blocks.COPPER_BLOCK.weathering().unaffected(),
 
                 // 1.20
                 Blocks.CHISELED_BOOKSHELF,
@@ -78,16 +73,16 @@ public class BlockConfig extends AbstractModeConfig implements SideRenderer, Clo
                 Blocks.INFESTED_STONE, Blocks.INFESTED_STONE_BRICKS, Blocks.INFESTED_CRACKED_STONE_BRICKS,
                 Blocks.INFESTED_COBBLESTONE, Blocks.INFESTED_CHISELED_STONE_BRICKS,
                 Blocks.INFESTED_MOSSY_STONE_BRICKS)),
-        CAVE("x13.mod.template.cave", new ItemStack(Blocks.STONE), new BlockConfig(
-                GLFW.GLFW_KEY_C,
+        CAVE("x13.mod.template.cave", new LazyItemStack(Blocks.STONE), new BlockConfig(
+                InputConstants.KEY_C,
                 0,
                 "Cave",
                 ViewMode.INCLUSIVE,
                 Blocks.DIRT,              Blocks.SHORT_GRASS,            Blocks.GRAVEL,          Blocks.GRASS_BLOCK,
                 Blocks.DIRT_PATH,         Blocks.SAND,             Blocks.SANDSTONE,       Blocks.RED_SAND
             )),
-        REDSTONE("x13.mod.template.redstone", new ItemStack(Blocks.REDSTONE_ORE), new BlockConfig(
-                GLFW.GLFW_KEY_R,
+        REDSTONE("x13.mod.template.redstone", new LazyItemStack(Blocks.REDSTONE_ORE), new BlockConfig(
+                InputConstants.KEY_R,
                 0,
                 "Redstone",
                 ViewMode.EXCLUSIVE,
@@ -128,24 +123,24 @@ public class BlockConfig extends AbstractModeConfig implements SideRenderer, Clo
             ));
         // @formatter:on
 
-        private Text title;
-        private ItemStack icon;
+        private Component title;
+        private LazyItemStack icon;
         private BlockConfig cfg;
 
-        Template(String translation, ItemStack icon, BlockConfig cfg) {
-            this.title = Text.translatable(translation);
+        Template(String translation, LazyItemStack icon, BlockConfig cfg) {
+            this.title = Component.translatable(translation);
             this.icon = icon;
             this.cfg = cfg;
         }
 
         @Override
-        public Text getTitle() {
+        public Component getTitle() {
             return title;
         }
 
         @Override
         public ItemStack getIcon() {
-            return icon;
+            return icon.get();
         }
 
         public BlockConfig create() {
@@ -210,7 +205,7 @@ public class BlockConfig extends AbstractModeConfig implements SideRenderer, Clo
         if (!isEnabled())
             return;
 
-        String name = Registries.BLOCK.getId(state.getBlock()).toString();
+        String name = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
         boolean present = blocks.contains(name);
         boolean shouldRender = viewMode.getViewer().shouldRenderSide(present, state, adjacentState);
         ci.setReturnValue(shouldRender);
@@ -236,7 +231,7 @@ public class BlockConfig extends AbstractModeConfig implements SideRenderer, Clo
         mod.internalFullbright();
 
         if (reloadRenderers)
-            MinecraftClient.getInstance().worldRenderer.reload();
+            Minecraft.getInstance().levelExtractor.allChanged();
     }
 
     public ViewMode getViewMode() {

@@ -2,15 +2,14 @@ package fr.atesab.xray.widget;
 
 import java.util.List;
 import java.util.stream.Stream;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 import fr.atesab.xray.config.ESPConfig;
 import fr.atesab.xray.screen.XrayEntityMenu;
 import fr.atesab.xray.utils.GuiUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
 
 
 public class EntityConfigWidget extends XrayButton {
@@ -24,8 +23,8 @@ public class EntityConfigWidget extends XrayButton {
 
     public EntityConfigWidget(int x, int y, int width, int height, ESPConfig cfg, Screen menu, int deltaX,
             int deltaY) {
-        super(x, y, width, height, Text.literal(""),
-                b -> MinecraftClient.getInstance().setScreen(new XrayEntityMenu(menu, cfg)), DEFAULT_NARRATION_SUPPLIER);
+        super(x, y, width, height, Component.literal(""),
+                b -> Minecraft.getInstance().gui.setScreen(new XrayEntityMenu(menu, cfg)), DEFAULT_NARRATION);
         this.cfg = cfg;
         this.deltaX = deltaX;
         this.deltaY = deltaY;
@@ -40,7 +39,7 @@ public class EntityConfigWidget extends XrayButton {
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         int fit = (width - 2) / 17;
 
         Stream<ItemStack> stacks = Stream.concat(cfg.getEntities().getIcons(), cfg.getBlockEntities().getIcons());

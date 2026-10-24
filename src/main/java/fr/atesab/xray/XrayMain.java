@@ -1,54 +1,55 @@
 package fr.atesab.xray;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.platform.InputConstants;
 import fr.atesab.xray.color.ColorSupplier;
 import fr.atesab.xray.color.IColorObject;
 import fr.atesab.xray.color.TextHudBuffer;
 import fr.atesab.xray.config.*;
 import fr.atesab.xray.screen.XrayMenu;
-import fr.atesab.xray.utils.GuiUtils;
-import fr.atesab.xray.utils.GuiUtils.RGBResult;
 import fr.atesab.xray.utils.KeyInput;
-import fr.atesab.xray.utils.RenderUtils;
 import fr.atesab.xray.utils.XrayUtils;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.EndTick;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AfterEntities;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.option.SimpleOption;
-import net.minecraft.client.render.*;
-import net.minecraft.client.resource.language.I18n;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.*;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.chunk.Chunk;
-import net.minecraft.world.chunk.ChunkStatus;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents.AfterBlockOutlineExtraction;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gizmos.GizmoProperties;
+import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
-import org.lwjgl.opengl.GL11;
+import org.joml.Vector3fc;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.io.File;
@@ -57,7 +58,7 @@ import java.util.*;
 import java.util.stream.Collector;
 import java.util.stream.Collectors;
 
-public class XrayMain implements ClientModInitializer, HudRenderCallback, EndTick, AfterEntities {
+public class XrayMain implements ClientModInitializer, HudElement, EndTick, AfterBlockOutlineExtraction {
     public static final String MOD_ID = "atianxray";
     public static final String MOD_NAME = "Xray";
     public static final String[] MOD_AUTHORS = {"ATE47", "ThaEin", "ALFECLARE"};
@@ -74,13 +75,13 @@ public class XrayMain implements ClientModInitializer, HudRenderCallback, EndTic
 
     private int internalFullbrightState = 0;
 
-    private KeyBinding configKey, fullbrightKey, locationEnableKey;
+    private KeyMapping configKey, fullbrightKey, locationEnableKey;
 
     private XrayConfig config;
 
     private int fullbrightColor = 0;
 
-    private final SimpleOption<Double> gammaBypass = new SimpleOption<>("options.gamma", SimpleOption.emptyTooltip(), (optionText, value) -> Text.empty(), SimpleOption.DoubleSliderCallbacks.INSTANCE.withModifier(
+    private final OptionInstance<Double> gammaBypass = new OptionInstance<>("options.gamma", OptionInstance.noTooltip(), (optionText, value) -> Component.empty(), OptionInstance.UnitDouble.INSTANCE.xmap(
             d -> (double) getInternalFullbrightState(), d -> 1
     ), 0.5, value -> {
     });
@@ -91,7 +92,7 @@ public class XrayMain implements ClientModInitializer, HudRenderCallback, EndTic
         }
 
         public String getModeName() {
-            return I18n.translate("x13.mod.fullbright");
+            return I18n.get("x13.mod.fullbright");
         }
     };
 
@@ -105,9 +106,9 @@ public class XrayMain implements ClientModInitializer, HudRenderCallback, EndTic
     /**
      * @return the gamma option
      */
-    public SimpleOption<Double> getGammaBypass() {
+    public OptionInstance<Double> getGammaBypass() {
         // force value
-        gammaBypass.setValue(1.0);
+        gammaBypass.set(1.0);
         return gammaBypass;
     }
 
@@ -121,7 +122,7 @@ public class XrayMain implements ClientModInitializer, HudRenderCallback, EndTic
 
     public static <T> T getBlockNamesCollected(Collection<Block> blocks, Collector<CharSequence, ?, T> collector) {
         // BLOCK
-        return blocks.stream().filter(b -> !Blocks.AIR.equals(b)).map(Registries.BLOCK::getId).map(Objects::toString).collect(collector);
+        return blocks.stream().filter(b -> !Blocks.AIR.equals(b)).map(BuiltInRegistries.BLOCK::getKey).map(Objects::toString).collect(collector);
     }
 
     /**
@@ -186,9 +187,9 @@ public class XrayMain implements ClientModInitializer, HudRenderCallback, EndTic
     public XrayMain modules() {
         fullBright(isFullBrightEnable());
         try {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            if (mc.worldRenderer != null)
-                mc.worldRenderer.reload();
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.levelExtractor != null)
+                mc.levelExtractor.allChanged();
         } catch (IllegalStateException e) {
             e.printStackTrace();
         }
@@ -234,8 +235,8 @@ public class XrayMain implements ClientModInitializer, HudRenderCallback, EndTic
      * Mod config file
      */
     public static File getSaveFile() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        return new File(mc.runDirectory, "config/xray2.json");
+        Minecraft mc = Minecraft.getInstance();
+        return new File(mc.gameDirectory, "config/xray2.json");
     }
 
     /**
@@ -246,40 +247,40 @@ public class XrayMain implements ClientModInitializer, HudRenderCallback, EndTic
     }
 
     @Override
-    public void onEndTick(MinecraftClient client) {
+    public void onEndTick(Minecraft client) {
         if (internalFullbrightState != 0 && internalFullbrightState < maxFullbrightStates) {
             internalFullbrightState++;
         }
     }
 
     public void onKeyEvent(KeyInput input) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.currentScreen != null)
+        Minecraft client = Minecraft.getInstance();
+        if (client.gui.screen() != null)
             return;
 
-        if (InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), input.key())) {
+        if (InputConstants.isKeyDown(input.key())) {
             config.getModes().forEach(mode -> mode.onKeyInput(input));
         }
 
-        if (fullbrightKey.wasPressed()) {
+        if (fullbrightKey.consumeClick()) {
             fullBright();
         }
-        if (locationEnableKey.wasPressed()) {
+        if (locationEnableKey.consumeClick()) {
             config.getLocationConfig().setEnabled(!config.getLocationConfig().isEnabled());
         }
-        if (configKey.wasPressed()) {
-            client.setScreen(new XrayMenu(null));
+        if (configKey.consumeClick()) {
+            client.gui.setScreen(new XrayMenu(null));
         }
 
     }
 
     @Override
-    public void onHudRender(DrawContext context, RenderTickCounter tickCounter) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        TextRenderer render = mc.textRenderer;
-        ClientPlayerEntity player = mc.player;
+    public void extractRenderState(GuiGraphicsExtractor context, DeltaTracker tickCounter) {
+        Minecraft mc = Minecraft.getInstance();
+        Font render = mc.font;
+        LocalPlayer player = mc.player;
 
-        if (!config.getLocationConfig().isEnabled() || player == null || mc.getDebugHud().shouldShowDebugHud()) {
+        if (!config.getLocationConfig().isEnabled() || player == null || mc.getDebugOverlay().showDebugScreen()) {
             return;
         }
 
@@ -293,21 +294,21 @@ public class XrayMain implements ClientModInitializer, HudRenderCallback, EndTic
                     continue;
                 }
                 buffer.append(
-                        Text.literal("[" + cfg.getModeName() + "] ")
-                        .styled(s -> s.withColor(cfg.getColor()))
+                        Component.literal("[" + cfg.getModeName() + "] ")
+                        .withStyle(s -> s.withColor(cfg.getColor()))
                 );
             }
             if (fullBrightEnable) {
                 buffer.append(
-                        Text.literal("[" + fullbrightMode.getModeName() + "] ")
-                                .styled(s -> s.withColor(fullbrightMode.getColor()))
+                        Component.literal("[" + fullbrightMode.getModeName() + "] ")
+                                .withStyle(s -> s.withColor(fullbrightMode.getColor()))
                 );
             }
         }
 
         if (config.getLocationConfig().isEnabled()) {
-			Text[] format = LocationFormatTool.applyColor(
-					getConfig().getLocationConfig().getCompiledFormat().apply(mc, player, mc.world)
+			Component[] format = LocationFormatTool.applyColor(
+					getConfig().getLocationConfig().getCompiledFormat().apply(mc, player, mc.level)
 			);
 
             if (format.length > 0) {
@@ -322,168 +323,109 @@ public class XrayMain implements ClientModInitializer, HudRenderCallback, EndTic
 
         buffer.draw(
                 context,
-                mc.getWindow().getScaledWidth(),
-                mc.getWindow().getScaledHeight(),
+                mc.getWindow().getGuiScaledWidth(),
+                mc.getWindow().getGuiScaledHeight(),
                 config.getLocationConfig(),
                 render
         );
     }
 
     @Override
-    public void afterEntities(WorldRenderContext context) {
-        MinecraftClient minecraft = MinecraftClient.getInstance();
-        ClientWorld level = minecraft.world;
-        ClientPlayerEntity player = minecraft.player;
-        MatrixStack stack = context.matrixStack();
-        float delta = context.tickCounter().getTickDelta(false);
-        Camera mainCamera = minecraft.gameRenderer.getCamera();
-        Vec3d camera = mainCamera.getPos();
+    public void afterBlockOutlineExtraction(LevelExtractionContext context, @Nullable HitResult result) {
+        Minecraft minecraft = Minecraft.getInstance();
+        ClientLevel level = context.level();
+        LocalPlayer player = minecraft.player;
 
         if (player == null || level == null || config.getEspConfigs().stream().noneMatch(ESPConfig::isEnabled)) {
             return;
         }
 
-        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        // RenderSystem.depthMask(false);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-		if (config.getEspConfigs().stream().noneMatch(ESPConfig::isEnabled)) {
-			return;
-		}
+        float delta = context.deltaTracker().getGameTimeDeltaPartialTick(false);
+        Camera mainCamera = context.camera();
+        Vector3fc look = mainCamera.forwardVector();
+        // start the tracers a bit in front of the camera
+        Vec3 tracerStart = mainCamera.position().add(look.x(), look.y(), look.z());
+        float lineWidth = config.getEspLineWidth();
 
-		RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-		RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-		// RenderSystem.depthMask(false);
-		RenderSystem.disableDepthTest();
-		RenderSystem.enableBlend();
-		RenderSystem.blendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-		GL11.glEnable(GL11.GL_LINE);
-		GL11.glLineWidth(config.getEspLineWidth());
-		RenderSystem.depthMask(false);
-		RenderSystem.depthFunc(GL11.GL_NEVER);
+        int maxTracerRange = config.getMaxTracerRange();
+        int maxDistanceSquared = maxTracerRange * maxTracerRange;
+        int distance = minecraft.options.getEffectiveRenderDistance();
+        ChunkPos chunkPos = player.chunkPosition();
+        int chunkX = chunkPos.x();
+        int chunkZ = chunkPos.z();
+        Vec3 playerPos = player.position();
 
-		Tessellator tessellator = Tessellator.getInstance();
-        BufferBuilder buffer = tessellator.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+        if (config.getEspConfigs().stream().anyMatch(ESPConfig::hasBlockEsp)) {
+            for (int i = chunkX - distance; i <= chunkX + distance; i++) {
+                for (int j = chunkZ - distance; j <= chunkZ + distance; j++) {
+                    if (maxTracerRange != 0) {
+                        double ccx = (i << 4) + 8;
+                        double ccz = (j << 4) + 8;
+                        // distance to the chunk center minus the chunk half diagonal (8 * sqrt(2) ~= 12)
+                        double distanceToChunk = Math.sqrt((playerPos.x - ccx) * (playerPos.x - ccx) + (playerPos.z - ccz) * (playerPos.z - ccz)) - 12;
 
-		stack.push();
+                        if (distanceToChunk > maxTracerRange) {
+                            // ignore this chunk, too far
+                            continue;
+                        }
+                    }
 
-		stack.translate(-camera.x, -camera.y, -camera.z);
-		Vector3f look = mainCamera.getHorizontalPlane();
-		float px = (float) (player.prevX + (player.getX() - player.prevX) * delta) + look.x();
-		float py = (float) (player.prevY + (player.getY() - player.prevY) * delta) + player.getEyeHeight(player.getPose()) + look.y();
-		float pz = (float) (player.prevZ + (player.getZ() - player.prevZ) * delta) + look.z();
+                    ChunkAccess chunk = level.getChunk(i, j, ChunkStatus.FULL, false);
+                    if (chunk != null) {
+                        chunk.getBlockEntitiesPos().forEach(((blockPos) -> {
+                            if ((maxTracerRange != 0 && blockPos.distToCenterSqr(playerPos) > maxDistanceSquared)) {
+                                return;
+                            }
 
-		int maxDistanceSquared = (config.getMaxTracerRange() * config.getMaxTracerRange());
-        int distance = minecraft.options.getClampedViewDistance();
-        ChunkPos chunkPos = player.getChunkPos();
-        int chunkX = chunkPos.x;
-        int chunkZ = chunkPos.z;
+                            BlockEntity blockEntity = chunk.getBlockEntity(blockPos);
 
-		if (config.getEspConfigs().stream().anyMatch(ESPConfig::hasBlockEsp)) {
-			for (int i = chunkX - distance; i <= chunkX + distance; i++) {
-				for (int j = chunkZ - distance; j <= chunkZ + distance; j++) {
-					int ccx = i << 4 + 8;
-					int ccz = j << 4 + 8;
+                            if (blockEntity == null) {
+                                return;
+                            }
 
-					int squaredDistanceToChunk = (int) ((px - ccx) * (px - ccx) + (pz - ccz) * (pz - ccz));
+                            BlockEntityType<?> type = blockEntity.getType();
 
-					// sqrt(2) ~= 3 / 2 "math"
-					if (squaredDistanceToChunk + 8 * 3 / 2 > maxDistanceSquared) {
-						// ignore this chunk, too far
-						continue;
-					}
+                            config.getEspConfigs().stream().filter(esp -> esp.shouldTag(type)).forEach(esp -> {
+                                AABB aabb = new AABB(blockPos);
+                                renderEsp(aabb, esp.getColor(), esp.hasTracer(), tracerStart, lineWidth);
+                            });
+                        }));
+                    }
+                }
+            }
+        }
 
-					Chunk chunk = level.getChunk(i, j, ChunkStatus.FULL, false);
-					if (chunk != null) {
-						chunk.getBlockEntityPositions().forEach(((blockPos) -> {
-							if ((config.getMaxTracerRange() != 0 && blockPos.getSquaredDistance(player.getPos()) > maxDistanceSquared)) {
-								return;
-							}
+        level.entitiesForRendering().forEach(e -> {
 
-							BlockEntity blockEntity = chunk.getBlockEntity(blockPos);
-
-							if (blockEntity == null) {
-								return;
-							}
-
-							BlockEntityType<?> type = blockEntity.getType();
-
-							config.getEspConfigs().stream().filter(esp -> esp.shouldTag(type)).forEach(esp -> {
-								RGBResult c = GuiUtils.rgbaFromRGBA(esp.getColor());
-								float r = c.red() / 255F;
-								float g = c.green() / 255F;
-								float b = c.blue() / 255F;
-								float a = c.alpha() / 255F;
-
-								Box aabb = new Box(
-										blockPos.getX(), blockPos.getY(), blockPos.getZ(),
-										blockPos.getX() + 1, blockPos.getY() + 1, blockPos.getZ() + 1
-								);
-
-								VertexRendering.drawBox(stack, buffer, aabb, r, g, b, a);
-
-								if (esp.hasTracer()) {
-									Vec3d center = aabb.getCenter();
-									RenderUtils.renderSingleLine(stack, buffer, px, py, pz, (float) center.x,
-											(float) center.y, (float) center.z, r, g, b, a);
-								}
-							});
-						}));
-					}
-				}
-			}
-		}
-
-        level.getEntities().forEach(e -> {
-
-            if ((config.getMaxTracerRange() != 0 && e.squaredDistanceTo(player) > maxDistanceSquared) || player == e)
+            if ((maxTracerRange != 0 && e.distanceToSqr(player) > maxDistanceSquared) || player == e)
                 return;
 
-            boolean damage = !config.isDamageIndicatorDisabled() && e instanceof LivingEntity le && le.getRecentDamageSource() != null;
+            boolean damage = !config.isDamageIndicatorDisabled() && e instanceof LivingEntity le && le.getLastDamageSource() != null;
 
             EntityType<?> type = e.getType();
 
             config.getEspConfigs().stream().filter(esp -> esp.shouldTag(type)).forEach(esp -> {
-                double x = e.prevX + (e.getX() - e.prevX) * delta;
-                double y = e.prevY + (e.getY() - e.prevY) * delta;
-                double z = e.prevZ + (e.getZ() - e.prevZ) * delta;
+                double x = e.xo + (e.getX() - e.xo) * delta;
+                double y = e.yo + (e.getY() - e.yo) * delta;
+                double z = e.zo + (e.getZ() - e.zo) * delta;
 
-                float r, g, b, a;
+                int color = damage ? 0xFFFF0000 : esp.getColor();
 
-                if (damage) {
-                    r = 1;
-                    g = 0;
-                    b = 0;
-                    a = 1;
-                } else {
-                    RGBResult c = GuiUtils.rgbaFromRGBA(esp.getColor());
-                    r = c.red() / 255F;
-                    g = c.green() / 255F;
-                    b = c.blue() / 255F;
-                    a = c.alpha() / 255F;
-                }
+                AABB aabb = type.getSpawnAABB(x, y, z);
 
-                Box aabb = type.getSpawnBox(x, y, z);
-
-                VertexRendering.drawBox(stack, buffer, aabb, r, g, b, a);
-
-                if (esp.hasTracer()) {
-                    Vec3d center = aabb.getCenter();
-                    RenderUtils.renderSingleLine(stack, buffer, px, py, pz, (float) center.x,
-                            (float) center.y, (float) center.z, r, g, b, a);
-                }
+                renderEsp(aabb, color, esp.hasTracer(), tracerStart, lineWidth);
             });
         });
-        try { BufferRenderer.drawWithGlobalProgram(buffer.end()); } catch(IllegalStateException state) { System.out.println(state.getMessage());}
-        stack.pop();
-        RenderSystem.disableBlend();
-        RenderSystem.setShaderColor(1, 1, 1, 1);
-		RenderSystem.enableDepthTest();
-		RenderSystem.depthMask(true);
-		RenderSystem.lineWidth(1.0F);
-		RenderSystem.depthFunc(GL11.GL_LEQUAL);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+    }
+
+    private static void renderEsp(AABB aabb, int color, boolean tracer, Vec3 tracerStart, float lineWidth) {
+        GizmoProperties box = Gizmos.cuboid(aabb, GizmoStyle.stroke(color, lineWidth));
+        box.setAlwaysOnTop();
+
+        if (tracer) {
+            GizmoProperties line = Gizmos.line(tracerStart, aabb.getCenter(), color, lineWidth);
+            line.setAlwaysOnTop();
+        }
     }
 
     /**
@@ -500,17 +442,19 @@ public class XrayMain implements ClientModInitializer, HudRenderCallback, EndTic
         fullbrightColor = ColorSupplier.DEFAULT.getColor();
         loadConfigs();
 
-        fullbrightKey = new KeyBinding("x13.mod.fullbright", GLFW.GLFW_KEY_H, "key.categories.xray");
-        KeyBindingHelper.registerKeyBinding(fullbrightKey);
+        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "xray"));
 
-        locationEnableKey = new KeyBinding("x13.mod.locationEnable", GLFW.GLFW_KEY_J, "key.categories.xray");
-        KeyBindingHelper.registerKeyBinding(locationEnableKey);
+        fullbrightKey = new KeyMapping("x13.mod.fullbright", InputConstants.KEY_H, category);
+        KeyMappingHelper.registerKeyMapping(fullbrightKey);
 
-        configKey = new KeyBinding("x13.mod.config", GLFW.GLFW_KEY_N, "key.categories.xray");
-        KeyBindingHelper.registerKeyBinding(configKey);
+        locationEnableKey = new KeyMapping("x13.mod.locationEnable", InputConstants.KEY_J, category);
+        KeyMappingHelper.registerKeyMapping(locationEnableKey);
 
-        HudRenderCallback.EVENT.register(this);
+        configKey = new KeyMapping("x13.mod.config", InputConstants.KEY_N, category);
+        KeyMappingHelper.registerKeyMapping(configKey);
+
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"), this);
         ClientTickEvents.END_CLIENT_TICK.register(this);
-        WorldRenderEvents.AFTER_ENTITIES.register(this);
+        LevelExtractionEvents.AFTER_BLOCK_OUTLINE_EXTRACTION.register(this);
     }
 }

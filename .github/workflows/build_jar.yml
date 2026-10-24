@@ -2,9 +2,21 @@ name: Building jars 🏗️
 
 on:
   push:
+    branches:
+      - "**"
+    tags:
+      - "v*"
     paths:
       - "src/**"
+      - "gradle/**"
+      - "build.gradle"
+      - "gradle.properties"
+      - "settings.gradle"
+      - ".github/workflows/build_jar.yml"
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -14,8 +26,8 @@ jobs:
       - name: 🪛 Set up JDK
         uses: actions/setup-java@v4
         with:
-          distribution: 'microsoft'
-          java-version: 21
+          distribution: 'temurin'
+          java-version: 25
       - name: 🏗️ Build jars
         run: |
           chmod u+x gradlew
@@ -27,5 +39,10 @@ jobs:
       - name: ☁️ Deploy jars
         uses: actions/upload-artifact@v4
         with:
-          name: "temp jars"
+          name: "XrayMod jars"
           path: "build_jars/*"
+      - name: 🚀 Release jars
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: "build_jars/*"

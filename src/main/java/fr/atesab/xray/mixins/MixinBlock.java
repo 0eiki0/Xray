@@ -1,9 +1,9 @@
 package fr.atesab.xray.mixins;
 
 import fr.atesab.xray.XrayMain;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -11,9 +11,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = Block.class)
 public class MixinBlock {
-	@Inject(at = @At("RETURN"), method = "shouldDrawSide(" + "Lnet/minecraft/block/BlockState;" + // state
-			"Lnet/minecraft/block/BlockState;" + // adjacentState
-			"Lnet/minecraft/util/math/Direction;" + // side (unused)
+	@Inject(at = @At("RETURN"), method = "shouldRenderFace(" + "Lnet/minecraft/world/level/block/state/BlockState;" + // state
+			"Lnet/minecraft/world/level/block/state/BlockState;" + // adjacentState
+			"Lnet/minecraft/core/Direction;" + // side (unused)
 			")Z", // ci
 			cancellable = true)
 	private static void shouldDrawSide(BlockState state, BlockState adjacentState, Direction side,

@@ -11,12 +11,12 @@ import fr.atesab.xray.utils.XrayUtils;
 import fr.atesab.xray.view.ViewMode;
 import fr.atesab.xray.widget.BlockConfigWidget;
 import fr.atesab.xray.widget.XrayButton;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
-
 import java.util.Optional;
 import java.util.stream.Stream;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 
 public abstract class XrayBlockModesConfig extends PagedScreen<BlockConfig> {
@@ -40,15 +40,15 @@ public abstract class XrayBlockModesConfig extends PagedScreen<BlockConfig> {
             blocks = addSubWidget(new BlockConfigWidget(x, 0, 125, 20, cfg, XrayBlockModesConfig.this));
             x += 129;
             addSubWidget(XrayButton.builder(KeyData.getName(cfg.getKey()), btn -> {
-                client.setScreen(new KeySelector(XrayBlockModesConfig.this, cfg.getKey(), oKey -> {
+                minecraft.gui.setScreen(new KeySelector(XrayBlockModesConfig.this, cfg.getKey(), oKey -> {
                     cfg.setKey(oKey);
                     btn.setMessage(KeyData.getName(cfg.getKey()));
                 }));
-            }).dimensions(x, 0, 56, 20).build());
+            }).bounds(x, 0, 56, 20).build());
             x += 60;
             addSubWidget(XrayButton.builder(cfg.getViewMode().getTitle(), btn -> {
-                client.setScreen(new EnumSelector<ViewMode>(
-                        Text.translatable("x13.mod.mode.view.title"), getParentScreen(), ViewMode.values()) {
+                minecraft.gui.setScreen(new EnumSelector<ViewMode>(
+                        Component.translatable("x13.mod.mode.view.title"), getParentScreen(), ViewMode.values()) {
 
                     @Override
                     protected void select(ViewMode element) {
@@ -57,10 +57,10 @@ public abstract class XrayBlockModesConfig extends PagedScreen<BlockConfig> {
                     }
 
                 });
-            }).dimensions(x, 0, 64, 20).build());
+            }).bounds(x, 0, 64, 20).build());
             x += 68;
-            addSubWidget(XrayButton.builder(Text.translatable("x13.mod.template.little"), btn -> client.setScreen(new EnumSelector<>(
-                    Text.translatable("x13.mod.template"), XrayBlockModesConfig.this,
+            addSubWidget(XrayButton.builder(Component.translatable("x13.mod.template.little"), btn -> minecraft.gui.setScreen(new EnumSelector<>(
+                    Component.translatable("x13.mod.template"), XrayBlockModesConfig.this,
                     BlockConfig.Template.values()) {
 
                 @Override
@@ -74,7 +74,7 @@ public abstract class XrayBlockModesConfig extends PagedScreen<BlockConfig> {
                     cfg.setKey(key);
                 }
 
-            })).dimensions(x, 0, 20, 20).build());
+            })).bounds(x, 0, 20, 20).build());
             x += 24;
 
             addSubWidget(new AddPagedButton<>(XrayBlockModesConfig.this,
@@ -91,24 +91,24 @@ public abstract class XrayBlockModesConfig extends PagedScreen<BlockConfig> {
         }
 
         @Override
-        public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
             textHover = XrayUtils.isHover(mouseX, mouseY, width / 2 - 200, 0, width / 2 - 125 - 4, 20);
             context.fill(width / 2 - 200, 0, width / 2 - 125 - 4, 20, textHover ? 0x33ffaa00 : 0x33ffffff);
-            int w = textRenderer.getWidth(cfg.getModeName());
-            context.drawText(textRenderer, cfg.getModeName(), width / 2 - (200 - 125 - 4) / 2 - 125 - 4 - w / 2,
-                    10 - textRenderer.fontHeight / 2,
+            int w = font.width(cfg.getModeName());
+            context.text(font, cfg.getModeName(), width / 2 - (200 - 125 - 4) / 2 - 125 - 4 - w / 2,
+                    10 - font.lineHeight / 2,
                     cfg.getColor(), false);
-            super.render(context, mouseX, mouseY, delta);
+            super.extractRenderState(context, mouseX, mouseY, delta);
         }
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
             if (textHover) {
                 playDownSound();
-                client.setScreen(new XrayAbstractModeConfig(XrayBlockModesConfig.this, cfg));
+                minecraft.gui.setScreen(new XrayAbstractModeConfig(XrayBlockModesConfig.this, cfg));
                 return true;
             }
-            return super.mouseClicked(mouseX, mouseY, button);
+            return super.mouseClicked(event, doubleClick);
         }
 
         @Override
@@ -118,7 +118,7 @@ public abstract class XrayBlockModesConfig extends PagedScreen<BlockConfig> {
     }
 
     public XrayBlockModesConfig(Screen parent, Stream<BlockConfig> stream) {
-        super(Text.translatable("x13.mod.mode"), parent, 24, stream);
+        super(Component.translatable("x13.mod.mode"), parent, 24, stream);
     }
 
     @Override

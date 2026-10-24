@@ -1,14 +1,9 @@
 package fr.atesab.xray.screen.page;
 
+import org.joml.Matrix3x2fStack;
 import fr.atesab.xray.screen.XrayScreen;
 import fr.atesab.xray.utils.TagOnWriteList;
 import fr.atesab.xray.widget.XrayButton;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.text.Text;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -16,6 +11,13 @@ import java.util.ListIterator;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 
 public abstract class PagedScreen<E> extends XrayScreen {
@@ -37,18 +39,18 @@ public abstract class PagedScreen<E> extends XrayScreen {
 
     private ListIterator<PagedElement<E>> iterator;
     private final TagOnWriteList<PagedElement<E>> elements = new TagOnWriteList<>(new ArrayList<>());
-    private final ButtonWidget nextButton;
-    private final ButtonWidget lastButton;
+    private final Button nextButton;
+    private final Button lastButton;
 
-    protected PagedScreen(Text title, Screen parent, int elementHeight, Stream<E> stream) {
+    protected PagedScreen(Component title, Screen parent, int elementHeight, Stream<E> stream) {
         super(title, parent);
         this.elementHeight = elementHeight;
 
         elements.setTagEnabled(false);
         initElements(stream);
         elements.setTagEnabled(true);
-        lastButton = XrayButton.builder(Text.literal("<-"), b -> lastPage()).dimensions(0, 0, 20, 20).build();
-        nextButton = XrayButton.builder(Text.literal("->"), b -> nextPage()).dimensions(0, 0, 20, 20).build();
+        lastButton = XrayButton.builder(Component.literal("<-"), b -> lastPage()).bounds(0, 0, 20, 20).build();
+        nextButton = XrayButton.builder(Component.literal("->"), b -> nextPage()).bounds(0, 0, 20, 20).build();
     }
 
     protected void removeDoneButton() {
@@ -150,22 +152,22 @@ public abstract class PagedScreen<E> extends XrayScreen {
         nextButton.setY(height - 24);
         lastButton.setY(nextButton.getY());
 
-        addDrawableChild(lastButton);
+        addRenderableWidget(lastButton);
         if (doneButton)
-            addDrawableChild(
-                    XrayButton.builder(Text.translatable("gui.done"), b -> {
+            addRenderableWidget(
+                    XrayButton.builder(Component.translatable("gui.done"), b -> {
                         save(getElements().stream().map(PagedElement::save).filter(Objects::nonNull)
                                 .collect(Collectors.toCollection(() -> new ArrayList<>())));
-                        client.setScreen(parent);
-                    }).dimensions(width / 2 - 176, height - 24, 172, 20).build());
+                        minecraft.gui.setScreen(parent);
+                    }).bounds(width / 2 - 176, height - 24, 172, 20).build());
 
-        addDrawableChild(
-                XrayButton.builder(Text.translatable("gui.cancel"), b -> {
+        addRenderableWidget(
+                XrayButton.builder(Component.translatable("gui.cancel"), b -> {
                     cancel();
-                    client.setScreen(parent);
-                }).dimensions(width / 2 + (doneButton ? 2 : -(btn / 2 + 1)), height - 24, 172, 20).build());
+                    minecraft.gui.setScreen(parent);
+                }).bounds(width / 2 + (doneButton ? 2 : -(btn / 2 + 1)), height - 24, 172, 20).build());
 
-        addDrawableChild(nextButton);
+        addRenderableWidget(nextButton);
 
         computePages(false);
         applyToAllElement(elements, (element, deltaY, index) -> {
@@ -236,13 +238,14 @@ public abstract class PagedScreen<E> extends XrayScreen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderInGameBackground(context);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        extractTransparentBackground(context);
         applyToAllElement((element, deltaY) -> {
-            MatrixStack stack = context.getMatrices();
-            stack.translate(0, deltaY, 0);
-            element.render(context, mouseX, mouseY - deltaY, delta);
-            stack.translate(0, -deltaY, 0);
+            Matrix3x2fStack stack = context.pose();
+            stack.pushMatrix();
+            stack.translate(0, deltaY);
+            element.extractRenderState(context, mouseX, mouseY - deltaY, delta);
+            stack.popMatrix();
             return false;
         });
         context.fill(0, 0, width, 22, 0xff444444);
@@ -250,8 +253,8 @@ public abstract class PagedScreen<E> extends XrayScreen {
         String title = getTitle().getString();
         if (maxPage != 1)
             title += " (" + (page + 1) + "/" + maxPage + ")";
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 11 - textRenderer.fontHeight / 2, 0xffffffff);
-        super.render(context, mouseX, mouseY, delta);
+        context.centeredText(font, title, width / 2, 11 - font.lineHeight / 2, 0xffffffff);
+        super.extractRenderState(context, mouseX, mouseY, delta);
     }
 
     @Override
@@ -264,36 +267,38 @@ public abstract class PagedScreen<E> extends XrayScreen {
     }
 
     @Override
-    public boolean charTyped(char key, int modifier) {
-        applyToAllElement((element, deltaY) -> element.charTyped(key, modifier));
-        return super.charTyped(key, modifier);
+    public boolean charTyped(CharacterEvent event) {
+        applyToAllElement((element, deltaY) -> element.charTyped(event));
+        return super.charTyped(event);
     }
 
     @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        applyToAllElement((element, deltaY) -> element.keyReleased(keyCode, scanCode, modifiers));
-        return super.keyReleased(keyCode, scanCode, modifiers);
+    public boolean keyReleased(KeyEvent event) {
+        applyToAllElement((element, deltaY) -> element.keyReleased(event));
+        return super.keyReleased(event);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        applyToAllElement((element, deltaY) -> element.mouseClicked(mouseX, mouseY - deltaY, button));
-        return super.mouseClicked(mouseX, mouseY, button);
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        applyToAllElement((element, deltaY) -> element.mouseClicked(shiftY(event, deltaY), doubleClick));
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseDragged(double startMouseX, double startMouseY, int button, double endMouseX,
-                                double endMouseY) {
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         applyToAllElement(
-                (element, deltaY) -> element.mouseDragged(startMouseX, startMouseY - deltaY, button, endMouseX,
-                        endMouseY - deltaY));
-        return super.mouseDragged(startMouseX, startMouseY, button, endMouseX, endMouseY);
+                (element, deltaY) -> element.mouseDragged(shiftY(event, deltaY), dx, dy));
+        return super.mouseDragged(event, dx, dy);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        applyToAllElement((element, deltaY) -> element.mouseReleased(mouseX, mouseY - deltaY, button));
-        return super.mouseReleased(mouseX, mouseY, button);
+    public boolean mouseReleased(MouseButtonEvent event) {
+        applyToAllElement((element, deltaY) -> element.mouseReleased(shiftY(event, deltaY)));
+        return super.mouseReleased(event);
+    }
+
+    private static MouseButtonEvent shiftY(MouseButtonEvent event, int deltaY) {
+        return new MouseButtonEvent(event.x(), event.y() - deltaY, event.buttonInfo());
     }
 
     @Override
@@ -325,8 +330,8 @@ public abstract class PagedScreen<E> extends XrayScreen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        applyToAllElement((element, deltaY) -> element.keyPressed(keyCode, scanCode, modifiers));
+    public boolean keyPressed(KeyEvent event) {
+        applyToAllElement((element, deltaY) -> element.keyPressed(event));
         return false;
     }
 

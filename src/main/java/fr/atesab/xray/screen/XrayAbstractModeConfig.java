@@ -3,51 +3,50 @@ package fr.atesab.xray.screen;
 import fr.atesab.xray.config.AbstractModeConfig;
 import fr.atesab.xray.widget.ColorSelectorWidget;
 import fr.atesab.xray.widget.XrayButton;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 
 public class XrayAbstractModeConfig extends XrayScreen {
     private AbstractModeConfig cfg;
-    private TextFieldWidget nameBox;
+    private EditBox nameBox;
     private int color;
 
     protected XrayAbstractModeConfig(Screen parent, AbstractModeConfig cfg) {
-        super(Text.translatable("x13.mod.mode.edit"), parent);
+        super(Component.translatable("x13.mod.mode.edit"), parent);
         this.cfg = cfg;
         this.color = cfg.getColor();
     }
 
     @Override
-    public void resize(MinecraftClient p_96575_, int p_96576_, int p_96577_) {
-        String s = nameBox.getText();
-        super.resize(p_96575_, p_96576_, p_96577_);
-        nameBox.setText(s);
+    public void resize(int width, int height) {
+        String s = nameBox.getValue();
+        super.resize(width, height);
+        nameBox.setValue(s);
     }
 
     @Override
     protected void init() {
-        addDrawableChild(
-                XrayButton.builder(Text.translatable("gui.done"), btn -> {
-                    cfg.setName(nameBox.getText());
+        addRenderableWidget(
+                XrayButton.builder(Component.translatable("gui.done"), btn -> {
+                    cfg.setName(nameBox.getValue());
                     cfg.setColor(color);
-                    client.setScreen(parent);
-                }).dimensions(width / 2 - 100, height / 2 + 24, 200, 20).build());
-        addDrawableChild(
-                XrayButton.builder(Text.translatable("gui.cancel"), btn -> client.setScreen(parent)).dimensions(width / 2 - 100, height / 2 + 48, 200, 20).build());
+                    minecraft.gui.setScreen(parent);
+                }).bounds(width / 2 - 100, height / 2 + 24, 200, 20).build());
+        addRenderableWidget(
+                XrayButton.builder(Component.translatable("gui.cancel"), btn -> minecraft.gui.setScreen(parent)).bounds(width / 2 - 100, height / 2 + 48, 200, 20).build());
 
-        nameBox = new TextFieldWidget(textRenderer, width / 2 - 98, height / 2 - 22, 196, 16, Text.literal(""));
+        nameBox = new EditBox(font, width / 2 - 98, height / 2 - 22, 196, 16, Component.literal(""));
         nameBox.setMaxLength(128);
-        nameBox.setText(cfg.getModeName());
+        nameBox.setValue(cfg.getModeName());
 
-        addDrawableChild(new ColorSelectorWidget(width / 2 - 100, height / 2, 200, 20,
-                Text.translatable("x13.mod.color.title"), client, this, c -> color = c, () -> color));
+        addRenderableWidget(new ColorSelectorWidget(width / 2 - 100, height / 2, 200, 20,
+                Component.translatable("x13.mod.color.title"), minecraft, this, c -> color = c, () -> color));
 
-        addSelectableChild(nameBox);
+        addWidget(nameBox);
         setInitialFocus(nameBox);
 
         super.init();
@@ -59,9 +58,9 @@ public class XrayAbstractModeConfig extends XrayScreen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderInGameBackground(context);
-        nameBox.render(context, mouseX, mouseY, delta);
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        extractTransparentBackground(context);
+        nameBox.extractRenderState(context, mouseX, mouseY, delta);
+        super.extractRenderState(context, mouseX, mouseY, delta);
     }
 }

@@ -3,14 +3,13 @@ package fr.atesab.xray.config;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
-
+import net.minecraft.client.Minecraft;
 import com.google.gson.annotations.Expose;
 
 import fr.atesab.xray.color.ColorSupplier;
 import fr.atesab.xray.color.IColorObject;
 import fr.atesab.xray.utils.KeyData;
 import fr.atesab.xray.utils.KeyInput;
-import net.minecraft.client.gui.screen.Screen;
 
 public abstract class AbstractModeConfig implements IColorObject {
     private static final AtomicInteger IDS = new AtomicInteger();
@@ -60,11 +59,20 @@ public abstract class AbstractModeConfig implements IColorObject {
     }
 
     public void onKeyInput(KeyInput input) {
-        if (key == input.key() && !((altModifier && !Screen.hasAltDown())
-                || (ctrlModifier && !Screen.hasControlDown())
-                || (shiftModifier && !Screen.hasShiftDown()))) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (key == input.key() && !((altModifier && !minecraft.hasAltDown())
+                || (ctrlModifier && !minecraft.hasControlDown())
+                || (shiftModifier && !minecraft.hasShiftDown()))) {
             toggle();
         }
+    }
+
+    /**
+     * convert the GLFW key code of this mode to a SDL scancode
+     */
+    public void migrateGlfwKey() {
+        key = KeyData.glfwToScancode(key);
+        scanCode = 0;
     }
 
     public int getKeyCode() {

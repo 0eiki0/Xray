@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - "src/**"
+      - "gradle/**"
+      - "build.gradle"
+      - "gradle.properties"
+      - "settings.gradle"
   workflow_dispatch:
 
 jobs:
@@ -14,8 +18,8 @@ jobs:
       - name: 🪛 Set up JDK
         uses: actions/setup-java@v4
         with:
-          java-version: 21
-          distribution: 'microsoft'
+          java-version: 25
+          distribution: 'temurin'
       - name: 🏗️ Build jars
         run: |
           chmod u+x gradlew
