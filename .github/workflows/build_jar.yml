@@ -41,8 +41,30 @@ jobs:
         with:
           name: "XrayMod jars"
           path: "build_jars/*"
+      - name: 🔖 Get release tag
+        id: release
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            mod_version=$(grep -E '^mod_version' gradle.properties | cut -d= -f2 | tr -d ' ')
+            minecraft_version=$(grep -E '^minecraft_version' gradle.properties | cut -d= -f2 | tr -d ' ')
+            tag="v${mod_version}-mc${minecraft_version}"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # release a tag push, a manual run or a push on the default branch with a new mod version
+          if [[ "$GITHUB_REF" == refs/tags/* || "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF" == "refs/heads/${{ github.event.repository.default_branch }}" ]] && ! git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: 🚀 Release jars
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.release.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          name: ${{ steps.release.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: "build_jars/*"
