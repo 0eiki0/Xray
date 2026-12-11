@@ -86,6 +86,8 @@ public class LocationConfig implements Cloneable {
     private static final float FONT_SIZE_MAX = 10;
     public static final int LINE_SPACING_MIN = 0;
     public static final int LINE_SPACING_MAX = 10;
+    public static final int DECIMALS_MIN = 0;
+    public static final int DECIMALS_MAX = 6;
     public static final String LINE_SEPARATOR = LocationFormatTool.NEW_LINE.getOption();
     public static final String DEFAULT_FORMAT = "XYZ: " + LocationFormatTool.PLAYER_LOCATION_X.getOption() + " / "+LocationFormatTool.PLAYER_LOCATION_Y.getOption()+" / "+LocationFormatTool.PLAYER_LOCATION_Z.getOption();
 
@@ -112,6 +114,10 @@ public class LocationConfig implements Cloneable {
     private boolean modesOnOwnLine = false;
     @Expose
     private int lineSpacing = 1;
+    @Expose
+    private int decimals = 2;
+    @Expose
+    private boolean stableWidth = true;
 
     private LocationFormatTool.ToolFunction compiledFormat = new LocationFormatTool.StringToolFunction("???");
 
@@ -134,6 +140,8 @@ public class LocationConfig implements Cloneable {
         this.textShadow = other.textShadow;
         this.modesOnOwnLine = other.modesOnOwnLine;
         this.lineSpacing = other.lineSpacing;
+        this.decimals = other.decimals;
+        this.stableWidth = other.stableWidth;
         syncFormat();
     }
 
@@ -226,6 +234,36 @@ public class LocationConfig implements Cloneable {
 
     public void setLineSpacing(int lineSpacing) {
         this.lineSpacing = Math.max(LINE_SPACING_MIN, Math.min(LINE_SPACING_MAX, lineSpacing));
+    }
+
+    public int getDecimals() {
+        return Math.max(DECIMALS_MIN, Math.min(DECIMALS_MAX, decimals));
+    }
+
+    public void setDecimals(int decimals) {
+        this.decimals = Math.max(DECIMALS_MIN, Math.min(DECIMALS_MAX, decimals));
+    }
+
+    /**
+     * format a coordinate with the configured count of decimals
+     * @param value value
+     * @return formatted value
+     */
+    public String formatDecimal(double value) {
+        String s = String.format("%." + getDecimals() + "f", value);
+        // avoid "-0.00"
+        if (s.startsWith("-") && s.substring(1).chars().noneMatch(c -> c >= '1' && c <= '9')) {
+            s = s.substring(1);
+        }
+        return s;
+    }
+
+    public boolean isStableWidth() {
+        return stableWidth;
+    }
+
+    public void setStableWidth(boolean stableWidth) {
+        this.stableWidth = stableWidth;
     }
 
     /**

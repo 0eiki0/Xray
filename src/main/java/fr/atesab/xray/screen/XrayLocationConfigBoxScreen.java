@@ -30,7 +30,7 @@ public class XrayLocationConfigBoxScreen extends XrayScreen {
         LocationConfig loc = cfg.getLocationConfig();
         int left = width / 2 - 205;
         int right = width / 2 + 5;
-        int top = height / 2 - 60;
+        int top = height / 2 - 76;
 
         XraySlider sliderShiftX = new XraySlider(left, top + 24, 200, 20,
                 Component.translatable("x13.mod.location.hud.shift.x"), cfg.getLocationConfig().getShiftX()) {
@@ -176,6 +176,36 @@ public class XrayLocationConfigBoxScreen extends XrayScreen {
                 }).bounds(right, top + 96, 200, 20).build();
         addRenderableWidget(modesLineButton);
 
+        XraySlider decimalsSlider = new XraySlider(left, top + 96, 200, 20,
+                Component.translatable("x13.mod.location.hud.decimals"),
+                (double) (loc.getDecimals() - LocationConfig.DECIMALS_MIN)
+                        / (LocationConfig.DECIMALS_MAX - LocationConfig.DECIMALS_MIN)) {
+            {
+                updateMessage();
+            }
+
+            @Override
+            protected void updateMessage() {
+                setMessage(Component.translatable("x13.mod.location.hud.decimals").append(": ")
+                        .append(Component.literal(String.valueOf(loc.getDecimals()))
+                                .withStyle(s -> s.withColor(ChatFormatting.GOLD))));
+            }
+
+            @Override
+            protected void applyValue() {
+                loc.setDecimals((int) Math.round(LocationConfig.DECIMALS_MIN
+                        + value * (LocationConfig.DECIMALS_MAX - LocationConfig.DECIMALS_MIN)));
+            }
+        };
+        addRenderableWidget(decimalsSlider);
+
+        Button stableButton = XrayButton.builder(
+                XrayUtils.getToggleable(loc.isStableWidth(), "x13.mod.location.hud.stableWidth"), btn -> {
+                    loc.setStableWidth(!loc.isStableWidth());
+                    btn.setMessage(XrayUtils.getToggleable(loc.isStableWidth(), "x13.mod.location.hud.stableWidth"));
+                }).bounds(right, top + 120, 200, 20).build();
+        addRenderableWidget(stableButton);
+
         addRenderableWidget(
                 XrayButton.builder(
                         Component.translatable("x13.mod.location.reset"),
@@ -189,6 +219,8 @@ public class XrayLocationConfigBoxScreen extends XrayScreen {
                             loc.setTextShadow(false);
                             loc.setLineSpacing(1);
                             loc.setModesOnOwnLine(false);
+                            loc.setDecimals(2);
+                            loc.setStableWidth(true);
                             // reset the messages/values of the components, this is important if someone adds
                             // a new value!!!
                             sliderShiftX.setValue(loc.getShiftX());
@@ -200,12 +232,15 @@ public class XrayLocationConfigBoxScreen extends XrayScreen {
                                     / (LocationConfig.LINE_SPACING_MAX - LocationConfig.LINE_SPACING_MIN));
                             backgroundButton.setMessage(XrayUtils.getToggleable(loc.isBackground(), "x13.mod.location.hud.background"));
                             shadowButton.setMessage(XrayUtils.getToggleable(loc.isTextShadow(), "x13.mod.location.hud.shadow"));
+                            decimalsSlider.setValue((double) (loc.getDecimals() - LocationConfig.DECIMALS_MIN)
+                                    / (LocationConfig.DECIMALS_MAX - LocationConfig.DECIMALS_MIN));
+                            stableButton.setMessage(XrayUtils.getToggleable(loc.isStableWidth(), "x13.mod.location.hud.stableWidth"));
                             modesLineButton.setMessage(XrayUtils.getToggleable(loc.isModesOnOwnLine(), "x13.mod.location.hud.modesOwnLine"));
-                        }).bounds(left, top + 96, 200, 20).build());
+                        }).bounds(left, top + 120, 200, 20).build());
 
         assert minecraft != null;
         addRenderableWidget(XrayButton.builder(Component.translatable("gui.done"), btn -> minecraft.gui.setScreen(parent))
-                .bounds(width / 2 - 100, top + 128, 200, 20).build());
+                .bounds(width / 2 - 100, top + 152, 200, 20).build());
 
         super.init();
     }
@@ -216,7 +251,7 @@ public class XrayLocationConfigBoxScreen extends XrayScreen {
         int mouseY = context.mouseY();
         float delta = context.partialTicks();
         extractTransparentBackground(context);
-        context.centeredText(font, getTitle(), width / 2, height / 2 - 60 - 6 - font.lineHeight, 0xffffffff);
+        context.centeredText(font, getTitle(), width / 2, height / 2 - 76 - 6 - font.lineHeight, 0xffffffff);
         super.extractRenderState(context);
     }
 }

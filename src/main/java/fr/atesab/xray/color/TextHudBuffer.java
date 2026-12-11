@@ -17,6 +17,38 @@ import net.minecraft.network.chat.MutableComponent;
 public class TextHudBuffer {
     private static final int PADDING = 4;
     private static final int BACKGROUND_PADDING = 2;
+    /**
+     * time (ms) before a line can shrink with the stable width option
+     */
+    private static final long SHRINK_DELAY = 3000;
+    private static final List<int[]> STABLE_WIDTHS = new ArrayList<>(); // {width, scaledFontSize}
+    private static final List<Long> STABLE_SINCE = new ArrayList<>();
+
+    /**
+     * compute the width to use for a line, with the stable width option, a line can't shrink before
+     * {@link #SHRINK_DELAY}, this avoids the text jumping when the values are changing
+     */
+    private static int getStableWidth(int line, int width, int fontSize, boolean stable) {
+        while (STABLE_WIDTHS.size() <= line) {
+            STABLE_WIDTHS.add(new int[] {0, 0});
+            STABLE_SINCE.add(0L);
+        }
+        int[] stored = STABLE_WIDTHS.get(line);
+        long now = System.currentTimeMillis();
+        if (!stable || stored[1] != fontSize || width >= stored[0]) {
+            stored[0] = width;
+            stored[1] = fontSize;
+            STABLE_SINCE.set(line, now);
+            return width;
+        }
+        // smaller than the stored width
+        if (now - STABLE_SINCE.get(line) > SHRINK_DELAY) {
+            stored[0] = width;
+            STABLE_SINCE.set(line, now);
+            return width;
+        }
+        return stored[0];
+    }
     private final List<MutableComponent> lines = new ArrayList<>();
 
     /**
@@ -91,11 +123,16 @@ public class TextHudBuffer {
             case BOTTOM -> (int) (cfg.getShiftY() * height) - totalHeight;
         };
 
+        boolean stable = cfg.isStableWidth();
+        int[] widths = new int[lines.size()];
+        int maxWidth = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            int w = (int) Math.ceil(render.width(lines.get(i)) * scale);
+            widths[i] = getStableWidth(i, w, fontSize, stable);
+            maxWidth = Math.max(maxWidth, widths[i]);
+        }
+
         if (cfg.isBackground() && cfg.getBackgroundOpacity() > 0) {
-            int maxWidth = 0;
-            for (MutableComponent line : lines) {
-                maxWidth = Math.max(maxWidth, (int) Math.ceil(render.width(line) * scale));
-            }
             int left = switch (alignX) {
                 case LEFT -> x;
                 case CENTER -> x - maxWidth / 2;
@@ -109,15 +146,13 @@ public class TextHudBuffer {
         for (int i = 0; i < lines.size(); i++) {
             MutableComponent text = lines.get(i);
             int ly = y + i * lineHeight;
-
-            switch (alignX) {
-                case LEFT ->
-                        GuiUtils.drawTextComponentScaled(context, x, ly, fontSize, text, 0xffffffff, shadow);
-                case CENTER ->
-                        GuiUtils.drawCenteredTextComponentScaled(context, x, ly, fontSize, text, 0xffffffff, shadow);
-                case RIGHT ->
-                        GuiUtils.drawRightTextComponentScaled(context, x, ly, fontSize, text, 0xffffffff, shadow);
-            }
+            // position from the (stable) width, the text itself is always drawn from the left
+            int lx = switch (alignX) {
+                case LEFT -> x;
+                case CENTER -> x - widths[i] / 2;
+                case RIGHT -> x - widths[i];
+            };
+            GuiUtils.drawTextComponentScaled(context, lx, ly, fontSize, text, 0xffffffff, shadow);
         }
     }
 

@@ -42,6 +42,8 @@
   "x13.mod.location.showmodes": "Afficher modes",
   "x13.mod.location.format": "Format",
   "x13.mod.location.hud.modesOwnLine": "Modes sur leur ligne",
+  "x13.mod.location.hud.decimals": "Décimales",
+  "x13.mod.location.hud.stableWidth": "Largeur stable",
   "x13.mod.location.hud.lineSpacing": "Interligne",
   "x13.mod.location.hud.shadow": "Ombre du texte",
   "x13.mod.location.hud.backgroundOpacity": "Opacité du fond",

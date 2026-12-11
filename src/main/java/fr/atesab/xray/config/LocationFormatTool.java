@@ -54,11 +54,11 @@ public class LocationFormatTool implements EnumElement {
 
     public static final ToolFunction EMPTY_FUNCTION = (mc, player, world) -> "";
     public static final LocationFormatTool PLAYER_LOCATION_X = register("x13.mod.location.opt.x", Items.BOOK, "x",
-            (mc, player, world) -> XrayMain.significantNumbers(player.position().x));
+            (mc, player, world) -> XrayMain.getMod().getConfig().getLocationConfig().formatDecimal(player.position().x));
     public static final LocationFormatTool PLAYER_LOCATION_Y = register("x13.mod.location.opt.y", Items.BOOK, "y",
-            (mc, player, world) -> XrayMain.significantNumbers(player.position().y));
+            (mc, player, world) -> XrayMain.getMod().getConfig().getLocationConfig().formatDecimal(player.position().y));
     public static final LocationFormatTool PLAYER_LOCATION_Z = register("x13.mod.location.opt.z", Items.BOOK, "z",
-            (mc, player, world) -> XrayMain.significantNumbers(player.position().z));
+            (mc, player, world) -> XrayMain.getMod().getConfig().getLocationConfig().formatDecimal(player.position().z));
     public static final LocationFormatTool PLAYER_LOCATION_FLOOR_X = register("x13.mod.location.opt.fx", Items.BOOK, "fx",
             (mc, player, world) -> String.valueOf((int) player.position().x));
     public static final LocationFormatTool PLAYER_LOCATION_FLOOR_Y = register("x13.mod.location.opt.fy", Items.BOOK, "fy",
