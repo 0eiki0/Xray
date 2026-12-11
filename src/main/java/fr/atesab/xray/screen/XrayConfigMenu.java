@@ -114,10 +114,13 @@ public class XrayConfigMenu extends XrayScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
         extractTransparentBackground(context);
         context.centeredText(font, title, width / 2,
                 height / 2 - 52 - font.lineHeight, 0xffffffff);
-        super.extractRenderState(context, mouseX, mouseY, delta);
+        super.extractRenderState(context);
     }
 }

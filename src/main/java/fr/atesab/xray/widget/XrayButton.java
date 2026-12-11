@@ -90,7 +90,10 @@ public class XrayButton extends Button {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor context, int mx, int my, float delta) {
+    protected void extractContents(GuiGraphicsExtractor context) {
+        int mx = context.mouseX();
+        int my = context.mouseY();
+        float delta = context.partialTicks();
         Skin skin = XrayMain.getMod().getConfig().getSkin();
         if (skin.renderButton(this, context, getX(), getY(), width, height)) {
             this.extractDefaultSprite(context);

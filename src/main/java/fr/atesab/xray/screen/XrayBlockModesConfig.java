@@ -91,14 +91,17 @@ public abstract class XrayBlockModesConfig extends PagedScreen<BlockConfig> {
         }
 
         @Override
-        public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        public void extractRenderState(GuiGraphicsExtractor context) {
+            int mouseX = context.mouseX();
+            int mouseY = context.mouseY();
+            float delta = context.partialTicks();
             textHover = XrayUtils.isHover(mouseX, mouseY, width / 2 - 200, 0, width / 2 - 125 - 4, 20);
             context.fill(width / 2 - 200, 0, width / 2 - 125 - 4, 20, textHover ? 0x33ffaa00 : 0x33ffffff);
             int w = font.width(cfg.getModeName());
             context.text(font, cfg.getModeName(), width / 2 - (200 - 125 - 4) / 2 - 125 - 4 - w / 2,
                     10 - font.lineHeight / 2,
                     cfg.getColor(), false);
-            super.extractRenderState(context, mouseX, mouseY, delta);
+            super.extractRenderState(context);
         }
 
         @Override

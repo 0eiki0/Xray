@@ -103,14 +103,17 @@ public class XrayLocationConfig extends XrayScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
         extractTransparentBackground(context);
         context.centeredText(font, Component.translatable("x13.mod.location"), width / 2,
                 height / 2 - 52 - font.lineHeight, 0xffffffff);
         GuiUtils.drawRightString(context, font, I18n.get("x13.mod.location.format") + ": ", format,
                 0xffffffff);
-        format.extractRenderState(context, mouseX, mouseY, delta);
-        super.extractRenderState(context, mouseX, mouseY, delta);
+        format.extractRenderState(context);
+        super.extractRenderState(context);
     }
 
     protected void save() {

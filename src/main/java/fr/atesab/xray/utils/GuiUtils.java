@@ -10,7 +10,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -32,6 +32,19 @@ public class GuiUtils {
 
     public static final int COLOR_CONTAINER_BORDER = 0xC2C2C2;
     public static final int COLOR_CONTAINER_SLOT = 0xDADADA;
+
+    /**
+     * firework colors of the dye colors, indexed by {@link net.minecraft.world.item.DyeColor#getId()},
+     * DyeColor#getFireworkColor() was removed in 26.4
+     */
+    private static final int[] DYE_FIREWORK_COLORS = {
+            0xF0F0F0, 0xEB8844, 0xC354CD, 0x6689D3, 0xDECF2A, 0x41CD34, 0xD88198, 0x434343,
+            0xABABAB, 0x287697, 0x7B2FBE, 0x253192, 0x51301A, 0x3B511A, 0xB3312C, 0x1E1B1B
+    };
+
+    public static int getFireworkColor(net.minecraft.world.item.DyeColor color) {
+        return DYE_FIREWORK_COLORS[color.getId()];
+    }
 
     public static int blueToRed(int color) {
         return (color & 0xFF00FF00) | ((color & 0x000000FF) << 16) | ((color & 0x00FF0000) >> 16);
@@ -678,6 +691,6 @@ public class GuiUtils {
     public static void drawScaledCustomSizeModalRect(GuiGraphicsExtractor graphics, Identifier texture, int x, int y,
                                                      float u, float v, int uWidth, int vHeight, int width,
                                                      int height, int tileWidth, int tileHeight) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, width, height, uWidth, vHeight, tileWidth, tileHeight);
+        graphics.blit(GuiPipeline.TEXTURED, texture, x, y, u, v, width, height, uWidth, vHeight, tileWidth, tileHeight);
     }
 }

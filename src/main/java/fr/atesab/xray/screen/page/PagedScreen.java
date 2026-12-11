@@ -4,6 +4,7 @@ import org.joml.Matrix3x2fStack;
 import fr.atesab.xray.screen.XrayScreen;
 import fr.atesab.xray.utils.TagOnWriteList;
 import fr.atesab.xray.widget.XrayButton;
+import fr.atesab.xray.mixins.MixinGuiGraphicsExtractor;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -121,10 +122,10 @@ public abstract class PagedScreen<E> extends XrayScreen {
         if (page != 0) {
             --page;
             if (page == 0)
-                lastButton.visible = false;
-            nextButton.visible = true;
+                lastButton.setVisible(false);
+            nextButton.setVisible(true);
         } else {
-            lastButton.visible = false;
+            lastButton.setVisible(false);
         }
     }
 
@@ -135,11 +136,11 @@ public abstract class PagedScreen<E> extends XrayScreen {
         if (page + 1 != maxPage) {
             ++page;
             if (page + 1 == maxPage)
-                nextButton.visible = false;
+                nextButton.setVisible(false);
 
-            lastButton.visible = true;
+            lastButton.setVisible(true);
         } else {
-            nextButton.visible = false;
+            nextButton.setVisible(false);
         }
     }
 
@@ -224,8 +225,8 @@ public abstract class PagedScreen<E> extends XrayScreen {
         maxPage = Math.max(1, elements.size() / elementByPage + (elements.size() % elementByPage != 0 ? 1 : 0));
 
         page = Math.min(maxPage - 1, page);
-        lastButton.visible = page != 0;
-        nextButton.visible = page + 1 != maxPage;
+        lastButton.setVisible(page != 0);
+        nextButton.setVisible(page + 1 != maxPage);
 
         if (updateDelta) {
             ListIterator<PagedElement<E>> it = elements.listIterator();
@@ -238,13 +239,24 @@ public abstract class PagedScreen<E> extends XrayScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
         extractTransparentBackground(context);
         applyToAllElement((element, deltaY) -> {
             Matrix3x2fStack stack = context.pose();
             stack.pushMatrix();
             stack.translate(0, deltaY);
-            element.extractRenderState(context, mouseX, mouseY - deltaY, delta);
+            // the widgets of the element are in the element coordinates
+            MixinGuiGraphicsExtractor mouse = (MixinGuiGraphicsExtractor) context;
+            int rawMouseY = mouse.xray$getRawMouseY();
+            mouse.xray$setRawMouseY(rawMouseY - deltaY);
+            try {
+                element.extractRenderState(context);
+            } finally {
+                mouse.xray$setRawMouseY(rawMouseY);
+            }
             stack.popMatrix();
             return false;
         });
@@ -254,7 +266,7 @@ public abstract class PagedScreen<E> extends XrayScreen {
         if (maxPage != 1)
             title += " (" + (page + 1) + "/" + maxPage + ")";
         context.centeredText(font, title, width / 2, 11 - font.lineHeight / 2, 0xffffffff);
-        super.extractRenderState(context, mouseX, mouseY, delta);
+        super.extractRenderState(context);
     }
 
     @Override

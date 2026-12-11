@@ -130,9 +130,12 @@ public abstract class BlockSelector extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float partialTick = context.partialTicks();
         extractTransparentBackground(context);
-        searchBar.extractRenderState(context, mouseX, mouseY, partialTick);
+        searchBar.extractRenderState(context);
         int left = width / 2 - elementsX * 18 / 2;
         int top = height / 2 - elementsY * 18 / 2;
 
@@ -157,7 +160,7 @@ public abstract class BlockSelector extends Screen {
             context.fill(x, y, x + 18, y + 18, color);
             GuiUtils.renderItemIdentity(context, stack, x + 1, y + 1);
         }
-        super.extractRenderState(context, mouseX, mouseY, partialTick);
+        super.extractRenderState(context);
 
         if (hoveredBlock != null) {
             context.setTooltipForNextFrame(font, Component.translatable(hoveredBlock.getDescriptionId()), mouseX, mouseY);

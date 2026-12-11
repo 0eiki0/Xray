@@ -39,7 +39,10 @@ public class BlockConfigWidget extends XrayButton {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    protected void extractContents(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
         int fit = (width - 2) / 17;
 
         List<Block> blocks = cfg.getBlocks().getObjects();

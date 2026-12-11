@@ -190,9 +190,12 @@ public class XrayEntityMenu extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float partialTick = context.partialTicks();
         extractTransparentBackground(context);
-        searchBar.extractRenderState(context, mouseX, mouseY, partialTick);
+        searchBar.extractRenderState(context);
 
         int left = width / 2 - elementsX * 18 / 2;
         int top = height / 2 - elementsY * 18 / 2;
@@ -236,7 +239,7 @@ public class XrayEntityMenu extends Screen {
         context.text(font, ADD, x + 18 / 2 - font.width(ADD) / 2,
                 y + 18 / 2 - font.lineHeight / 2, color, true);
 
-        super.extractRenderState(context, mouseX, mouseY, partialTick);
+        super.extractRenderState(context);
 
         if (hovered != null) {
             context.setComponentTooltipForNextFrame(font,

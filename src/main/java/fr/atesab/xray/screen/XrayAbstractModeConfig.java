@@ -58,9 +58,12 @@ public class XrayAbstractModeConfig extends XrayScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
         extractTransparentBackground(context);
-        nameBox.extractRenderState(context, mouseX, mouseY, delta);
-        super.extractRenderState(context, mouseX, mouseY, delta);
+        nameBox.extractRenderState(context);
+        super.extractRenderState(context);
     }
 }

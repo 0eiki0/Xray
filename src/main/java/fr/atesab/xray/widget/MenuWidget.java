@@ -25,7 +25,10 @@ public class MenuWidget extends AbstractButton {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    protected void extractContents(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float delta = graphics.partialTicks();
         Minecraft client = Minecraft.getInstance();
         boolean hovered = isHovered();
         int centerX = getX() + width / 2;

@@ -18,7 +18,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents.AfterBlockOutlineExtraction;
 import net.minecraft.client.Camera;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -275,7 +274,7 @@ public class XrayMain implements ClientModInitializer, HudElement, EndTick, Afte
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, DeltaTracker tickCounter) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
         Minecraft mc = Minecraft.getInstance();
         Font render = mc.font;
         LocalPlayer player = mc.player;

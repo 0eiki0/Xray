@@ -50,8 +50,11 @@ public class PagedElement<E> implements GuiEventListener {
     public void init() {
     }
 
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        widgets.forEach(w -> w.extractRenderState(context, mouseX, mouseY, delta));
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
+        widgets.forEach(w -> w.extractRenderState(context));
     }
 
     public void tick() {

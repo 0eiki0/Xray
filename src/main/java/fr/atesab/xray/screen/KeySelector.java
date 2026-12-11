@@ -42,7 +42,8 @@ public class KeySelector extends XrayScreen {
         isWaitingKey = true;
         cancelButton.active = false;
         doneButton.active = false;
-        keyButton.active = keyButton.visible = false;
+        keyButton.active = false;
+        keyButton.setVisible(false);
     }
 
     private void setKey(Optional<KeyData> value) {
@@ -51,7 +52,8 @@ public class KeySelector extends XrayScreen {
 
         cancelButton.active = true;
         doneButton.active = true;
-        keyButton.active = keyButton.visible = true;
+        keyButton.active = true;
+        keyButton.setVisible(true);
 
         isWaitingKey = false;
     }
@@ -100,7 +102,10 @@ public class KeySelector extends XrayScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
         extractTransparentBackground(context);
         context.centeredText(font, getTitle(), width / 2, height / 2 - 30 - font.lineHeight,
                 0xffffffff);
@@ -110,7 +115,7 @@ public class KeySelector extends XrayScreen {
                     keyButton.getY() + keyButton.getHeight() / 2 - font.lineHeight, 0xffffff00);
         }
 
-        super.extractRenderState(context, mouseX, mouseY, delta);
+        super.extractRenderState(context);
     }
 
 }

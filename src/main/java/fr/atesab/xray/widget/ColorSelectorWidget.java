@@ -34,7 +34,10 @@ public class ColorSelectorWidget extends AbstractButton {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    protected void extractContents(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
         boolean hovered = isHovered();
         int color = getter.getAsInt() & 0xFFFFFF;
         if (hovered) {

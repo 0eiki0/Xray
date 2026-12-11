@@ -17,7 +17,15 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.component.DataComponents;
@@ -47,8 +55,39 @@ public class ColorSelector extends XrayScreen {
     private static boolean pickerInit = false;
     private static final Identifier PICKER_S_RESOURCE = Identifier.fromNamespaceAndPath(XrayMain.MOD_ID, "picker_hl");
     private static final Identifier PICKER_HL_RESOURCE = Identifier.fromNamespaceAndPath(XrayMain.MOD_ID, "picker_s");
-    private static DynamicTexture PICKER_IMAGE_S;
-    private static DynamicTexture PICKER_IMAGE_HL;
+    private static PickerTexture PICKER_IMAGE_S;
+    private static PickerTexture PICKER_IMAGE_HL;
+
+    /**
+     * CPU image uploaded to a GPU texture registered in the texture manager,
+     * replacement of the removed DynamicTexture
+     */
+    private static class PickerTexture {
+        private final NativeImage pixels;
+        private final TextureResources resources;
+
+        PickerTexture(String label, int width, int height) {
+            this.pixels = new NativeImage(NativeImage.Format.RGBA, width, height, false);
+            GpuDevice device = RenderSystem.getDevice();
+            // 5 = COPY_DST | TEXTURE_BINDING, same usage as the map textures
+            GpuTexture texture = device.createTexture(() -> label, 5, GpuFormat.RGBA8_UNORM, width, height, 1, 1);
+            GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+            GpuTextureView view = device.createTextureView(texture);
+            this.resources = new TextureResources(texture, view, sampler);
+        }
+
+        NativeImage getPixels() {
+            return pixels;
+        }
+
+        void upload() {
+            pixels.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), resources.texture());
+        }
+
+        void register(TextureManager tm, Identifier location) {
+            tm.registerProvider(location, new ExternalTextureProvider(resources));
+        }
+    }
     private static final ItemStack RANDOM_PICKER = Util.make(new ItemStack(Items.POTION), ItemStack::getComponentsPatch);
     private static final int RANDOM_PICKER_FREQUENCY = 3600;
 
@@ -111,14 +150,12 @@ public class ColorSelector extends XrayScreen {
 
     private static void registerPickerImage() {
         pickerInit = true;
-        PICKER_IMAGE_S = new DynamicTexture(() -> "xray_picker_s",
-                new NativeImage(NativeImage.Format.RGBA, PICKER_S_SIZE_X, PICKER_SIZE_Y, false));
-        PICKER_IMAGE_HL = new DynamicTexture(() -> "xray_picker_hl",
-                new NativeImage(NativeImage.Format.RGBA, PICKER_HL_SIZE_X, PICKER_SIZE_Y, false));
+        PICKER_IMAGE_S = new PickerTexture("xray_picker_s", PICKER_S_SIZE_X, PICKER_SIZE_Y);
+        PICKER_IMAGE_HL = new PickerTexture("xray_picker_hl", PICKER_HL_SIZE_X, PICKER_SIZE_Y);
         TextureManager tm = Minecraft.getInstance().getTextureManager();
         setPickerState(0, 0, 100);
-        tm.register(PICKER_S_RESOURCE, PICKER_IMAGE_S);
-        tm.register(PICKER_HL_RESOURCE, PICKER_IMAGE_HL);
+        PICKER_IMAGE_S.register(tm, PICKER_S_RESOURCE);
+        PICKER_IMAGE_HL.register(tm, PICKER_HL_RESOURCE);
     }
 
     private int oldAlphaLayer;
@@ -171,7 +208,10 @@ public class ColorSelector extends XrayScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float partialTicks) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float partialTicks = context.partialTicks();
         // allow multiple color modifiers
         setPickerState(localHue, localSaturation, localLightness);
 
@@ -231,14 +271,14 @@ public class ColorSelector extends XrayScreen {
                     hexColor.getX(),
                     hexColor.getY() - 4 - 10, 0xffffffff, 10);
 
-            tfr.extractRenderState(context, mouseX, mouseY, partialTicks);
-            tfg.extractRenderState(context, mouseX, mouseY, partialTicks);
-            tfb.extractRenderState(context, mouseX, mouseY, partialTicks);
-            tfh.extractRenderState(context, mouseX, mouseY, partialTicks);
-            tfl.extractRenderState(context, mouseX, mouseY, partialTicks);
-            tfs.extractRenderState(context, mouseX, mouseY, partialTicks);
-            intColor.extractRenderState(context, mouseX, mouseY, partialTicks);
-            hexColor.extractRenderState(context, mouseX, mouseY, partialTicks);
+            tfr.extractRenderState(context);
+            tfg.extractRenderState(context);
+            tfb.extractRenderState(context);
+            tfh.extractRenderState(context);
+            tfl.extractRenderState(context);
+            tfs.extractRenderState(context);
+            intColor.extractRenderState(context);
+            hexColor.extractRenderState(context);
         }
         if ((color & 0xFF000000) == 0)
             GuiUtils.drawRect(context, width / 2 - 158, height / 2 - 100 - getShiftY(), width / 2 + 176, height / 2 - 80 - getShiftY(),
@@ -250,7 +290,7 @@ public class ColorSelector extends XrayScreen {
             DyeColor color = DyeColor.values()[i];
             int x = width / 2 - 200 + (i % 2) * 19;
             int y = height / 2 - 76 + (i / 2) * 19 - getShiftY();
-            GuiUtils.drawRect(context, x, y, x + 19, y + 19, 0xff000000 | color.getFireworkColor());
+            GuiUtils.drawRect(context, x, y, x + 19, y + 19, 0xff000000 | GuiUtils.getFireworkColor(color));
             if (GuiUtils.isHover(x, y, 19, 19, mouseX, mouseY)) {
                 show = () -> GuiUtils.drawTextBox(context, font, mouseX, mouseY, width, height,
                         0,
@@ -283,7 +323,7 @@ public class ColorSelector extends XrayScreen {
             GuiUtils.drawRect(context, bx + 1, by + 1, bx + 18, by + 18, buffer[i] | 0xFF_00_00_00);
         }
 
-        super.extractRenderState(context, mouseX, mouseY, partialTicks);
+        super.extractRenderState(context);
         show.run();
     }
 
@@ -533,7 +573,7 @@ public class ColorSelector extends XrayScreen {
                 for (int i = 0; i < DyeColor.values().length; ++i)
                     if (GuiUtils.isHover(width / 2 - 200 + (i % 2) * 19, height / 2 - 76 + (i / 2) * 19 - getShiftY(), 19, 19,
                             (int) mouseX, (int) mouseY)) {
-                        updateColor(DyeColor.values()[i].getFireworkColor());
+                        updateColor(GuiUtils.getFireworkColor(DyeColor.values()[i]));
                         playDownSound();
                         return true;
                     }

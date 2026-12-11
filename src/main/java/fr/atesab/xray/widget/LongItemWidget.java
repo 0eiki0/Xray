@@ -38,7 +38,10 @@ public class LongItemWidget extends AbstractButton {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    protected void extractContents(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
         Minecraft client = Minecraft.getInstance();
         boolean hovered = isHovered();
         int color;
