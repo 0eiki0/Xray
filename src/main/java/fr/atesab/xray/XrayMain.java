@@ -285,7 +285,6 @@ public class XrayMain implements ClientModInitializer, HudElement, EndTick, Afte
 
         TextHudBuffer buffer = new TextHudBuffer();
 
-        // TODO: add option to render the modes one line/mode
         buffer.newLine();
         if (config.getLocationConfig().isShowMode()) {
             for (AbstractModeConfig cfg : config.getModes()) {
@@ -309,6 +308,10 @@ public class XrayMain implements ClientModInitializer, HudElement, EndTick, Afte
 			Component[] format = LocationFormatTool.applyColor(
 					getConfig().getLocationConfig().getCompiledFormat().apply(mc, player, mc.level)
 			);
+
+            if (config.getLocationConfig().isShowMode() && config.getLocationConfig().isModesOnOwnLine()) {
+                buffer.newLineIfNotEmpty();
+            }
 
             if (format.length > 0) {
                 buffer.append(format[0]);

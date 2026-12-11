@@ -1,6 +1,10 @@
 package fr.atesab.xray.config;
 
 import com.google.gson.annotations.Expose;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.regex.Pattern;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -80,6 +84,9 @@ public class LocationConfig implements Cloneable {
     }
     private static final float FONT_SIZE_MIN = 0.2f;
     private static final float FONT_SIZE_MAX = 10;
+    public static final int LINE_SPACING_MIN = 0;
+    public static final int LINE_SPACING_MAX = 10;
+    public static final String LINE_SEPARATOR = LocationFormatTool.NEW_LINE.getOption();
     public static final String DEFAULT_FORMAT = "XYZ: " + LocationFormatTool.PLAYER_LOCATION_X.getOption() + " / "+LocationFormatTool.PLAYER_LOCATION_Y.getOption()+" / "+LocationFormatTool.PLAYER_LOCATION_Z.getOption();
 
     @Expose
@@ -94,6 +101,17 @@ public class LocationConfig implements Cloneable {
     private int location = LocationLocation.TOP_LEFT.ordinal();
     @Expose
     private float fontSizeMultiplier = 1;
+
+    @Expose
+    private boolean background = false;
+    @Expose
+    private float backgroundOpacity = 0.5f;
+    @Expose
+    private boolean textShadow = false;
+    @Expose
+    private boolean modesOnOwnLine = false;
+    @Expose
+    private int lineSpacing = 1;
 
     private LocationFormatTool.ToolFunction compiledFormat = new LocationFormatTool.StringToolFunction("???");
 
@@ -111,6 +129,11 @@ public class LocationConfig implements Cloneable {
         this.shiftY = other.shiftY;
         this.location = other.location;
         this.fontSizeMultiplier = other.fontSizeMultiplier;
+        this.background = other.background;
+        this.backgroundOpacity = other.backgroundOpacity;
+        this.textShadow = other.textShadow;
+        this.modesOnOwnLine = other.modesOnOwnLine;
+        this.lineSpacing = other.lineSpacing;
         syncFormat();
     }
 
@@ -156,6 +179,68 @@ public class LocationConfig implements Cloneable {
 
     public void setFontSizeMultiplierNormalized(float fontSizeMultiplier) {
         setFontSizeMultiplier(fontSizeMultiplier * (FONT_SIZE_MAX - FONT_SIZE_MIN) + FONT_SIZE_MIN);
+    }
+
+    public boolean isBackground() {
+        return background;
+    }
+
+    public void setBackground(boolean background) {
+        this.background = background;
+    }
+
+    public float getBackgroundOpacity() {
+        return Math.max(0, Math.min(1, backgroundOpacity));
+    }
+
+    public void setBackgroundOpacity(float backgroundOpacity) {
+        this.backgroundOpacity = Math.max(0, Math.min(1, backgroundOpacity));
+    }
+
+    /**
+     * @return the ARGB color of the HUD background
+     */
+    public int getBackgroundColor() {
+        return ((int) (getBackgroundOpacity() * 0xFF) & 0xFF) << 24;
+    }
+
+    public boolean isTextShadow() {
+        return textShadow;
+    }
+
+    public void setTextShadow(boolean textShadow) {
+        this.textShadow = textShadow;
+    }
+
+    public boolean isModesOnOwnLine() {
+        return modesOnOwnLine;
+    }
+
+    public void setModesOnOwnLine(boolean modesOnOwnLine) {
+        this.modesOnOwnLine = modesOnOwnLine;
+    }
+
+    public int getLineSpacing() {
+        return Math.max(LINE_SPACING_MIN, Math.min(LINE_SPACING_MAX, lineSpacing));
+    }
+
+    public void setLineSpacing(int lineSpacing) {
+        this.lineSpacing = Math.max(LINE_SPACING_MIN, Math.min(LINE_SPACING_MAX, lineSpacing));
+    }
+
+    /**
+     * @return the format split into its lines (separated by the line feed option)
+     */
+    public List<String> getFormatLines() {
+        return new ArrayList<>(Arrays.asList(format.split(Pattern.quote(LINE_SEPARATOR), -1)));
+    }
+
+    /**
+     * set the format from lines, joined with the line feed option
+     * @param lines lines
+     */
+    public void setFormatLines(List<String> lines) {
+        setFormat(String.join(LINE_SEPARATOR, lines));
     }
 
     public void toggle() {

@@ -512,6 +512,14 @@ public class GuiUtils {
      */
     public static void drawTextComponentScaled(GuiGraphicsExtractor graphics, int x, int y, int height,
                                                Component component, int color) {
+        drawTextComponentScaled(graphics, x, y, height, component, color, false);
+    }
+
+    /**
+     * Render a scaled component with an optional shadow
+     */
+    public static void drawTextComponentScaled(GuiGraphicsExtractor graphics, int x, int y, int height,
+                                               Component component, int color, boolean shadow) {
         Minecraft minecraft = Minecraft.getInstance();
         Font font = minecraft.font;
         float scaleX = (float) height / font.lineHeight;
@@ -520,7 +528,7 @@ public class GuiUtils {
         matrixStack.pushMatrix();
         matrixStack.translate(x, y);
         matrixStack.scale(scaleX, scaleY);
-        graphics.text(font, component, 0, 0, color, false);
+        graphics.text(font, component, 0, 0, color, shadow);
         matrixStack.popMatrix();
     }
 
@@ -536,6 +544,14 @@ public class GuiUtils {
      */
     public static void drawCenteredTextComponentScaled(GuiGraphicsExtractor graphics, int x, int y, int height,
                                                        Component component, int color) {
+        drawCenteredTextComponentScaled(graphics, x, y, height, component, color, false);
+    }
+
+    /**
+     * Render a scaled component with an optional shadow
+     */
+    public static void drawCenteredTextComponentScaled(GuiGraphicsExtractor graphics, int x, int y, int height,
+                                                       Component component, int color, boolean shadow) {
         Minecraft minecraft = Minecraft.getInstance();
         Font font = minecraft.font;
         float scaleX = (float) height / font.lineHeight;
@@ -545,7 +561,7 @@ public class GuiUtils {
         matrixStack.translate(x, y);
         matrixStack.scale(scaleX, scaleY);
         int size = font.width(component);
-        graphics.text(font, component, -size / 2, 0, color, false);
+        graphics.text(font, component, -size / 2, 0, color, shadow);
         matrixStack.popMatrix();
     }
 
@@ -561,6 +577,14 @@ public class GuiUtils {
      */
     public static void drawRightTextComponentScaled(GuiGraphicsExtractor graphics, int x, int y, int height,
                                                     Component component, int color) {
+        drawRightTextComponentScaled(graphics, x, y, height, component, color, false);
+    }
+
+    /**
+     * Render a scaled component with an optional shadow
+     */
+    public static void drawRightTextComponentScaled(GuiGraphicsExtractor graphics, int x, int y, int height,
+                                                    Component component, int color, boolean shadow) {
         Minecraft minecraft = Minecraft.getInstance();
         Font font = minecraft.font;
         float scaleX = (float) height / font.lineHeight;
@@ -570,7 +594,7 @@ public class GuiUtils {
         matrixStack.translate(x, y);
         matrixStack.scale(scaleX, scaleY);
         int size = font.width(component);
-        graphics.text(font, component, -size, 0, color, false);
+        graphics.text(font, component, -size, 0, color, shadow);
         matrixStack.popMatrix();
     }
 
